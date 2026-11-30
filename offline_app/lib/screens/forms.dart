@@ -596,7 +596,7 @@ extension _Forms on _FinanceState {
   final target=TextEditingController(text:existing==null?'':inputNumber(val(existing,'target')));
   final funded=TextEditingController(text:existing==null?'0':inputNumber(val(existing,'funded')));
   var hasDate=existing==null||st(existing,'due').isNotEmpty;
-  var due=existing==null||st(existing,'due').isEmpty?DateTime(DateTime.now().year+1,1):parseDay(st(existing,'due'));
+  var due=existing==null||st(existing,'due').isEmpty?DateTime(DateTime.now().year,DateTime.now().month+6,1):parseDay(st(existing,'due'));
   var start=existing==null?DateTime.now():monthFromKey(st(existing,'start_month'));
   await sheet(existing==null?'New goal':'Edit goal',(c,rebuild)=>StatefulBuilder(builder:(c,rebuild){
    final t=amount(target),f=amount(funded,allowZero:true)??0;
