@@ -37,34 +37,30 @@ void main() {
     expect(t.takeException(), isNull);
   });
 
-  testWidgets('Savings lists this month\'s allocations even after browsing another month', (t) async {
+  testWidgets('Goals lists every goal even after browsing another month', (t) async {
     final now = DateTime.now();
-    final current = monthKey(now), previous = monthKey(DateTime(now.year, now.month - 1));
+    final current = monthKey(now);
     final data = <String, List<RowData>>{
       'transactions': [],
-      'goals': [
-        {'id': 1, 'name': 'Car', 'target': 4000000},
-        {'id': 2, 'name': 'Eid', 'target': 450000},
-      ],
-      'allocations': [
-        {'id': 1, 'goal_id': 1, 'month': current, 'amount': 50000},
-        {'id': 2, 'goal_id': 2, 'month': previous, 'amount': 70000},
+      'reserves': [
+        {'id': 1, 'name': 'Car', 'target': 4000000, 'funded': 50000, 'due': '', 'start_month': current},
+        {'id': 2, 'name': 'Eid', 'target': 450000, 'funded': 70000, 'due': '', 'start_month': current},
       ],
     };
     await t.binding.setSurfaceSize(const Size(390, 1600));
     addTearDown(() => t.binding.setSurfaceSize(null));
     await t.pumpWidget(MaterialApp(home: FinanceScreen(initialData: Future.value(data))));
     await t.pumpAndSettle();
-    // Browse to last month on Budgets, then open Savings.
+    // Browse to last month on Budgets, then open Goals.
     await t.tap(find.byKey(const ValueKey('bottom-2')));
     await t.pumpAndSettle();
     await t.tap(find.byKey(const ValueKey('nav-month-previous')));
     await t.pumpAndSettle();
     await t.tap(find.byKey(const ValueKey('bottom-3')));
     await t.pumpAndSettle();
-    // Each goal has one row; only the goal with an allocation this month appears a second time.
-    expect(find.text('Car'), findsNWidgets(2), reason: 'this month\'s allocation is listed');
-    expect(find.text('Eid'), findsOneWidget, reason: 'last month\'s allocation is not');
+    expect(find.text('Car'), findsOneWidget);
+    expect(find.text('Eid'), findsOneWidget);
+    expect(find.text('No due date'), findsNWidgets(2));
     expect(find.text(current), findsNothing, reason: 'no raw month key as a subtitle');
     expect(t.takeException(), isNull);
   });

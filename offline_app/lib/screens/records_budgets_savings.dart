@@ -88,14 +88,6 @@ extension _RecordsBudgetsSavings on _FinanceState {
  }
  /// Name and budget on top, a progress bar, then spent and remaining centred on
  /// their own wrapping line, so nothing is cut off however long the amounts are.
- /// Allocate to a goal or change it.
- Future<void> goalActions(Map<String,List<RowData>> d,RowData g)async{
-  await sheet(st(g,'name'),(c,rebuild)=>Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
-   FilledButton.icon(key:ValueKey('goal-allocate'),onPressed:(){Navigator.pop(c);allocationForm(d,g);},icon:PaydayAppIcon(Icons.add),label:LText('Allocate')),
-   SizedBox(height:8),
-   OutlinedButton.icon(key:ValueKey('goal-edit'),onPressed:(){Navigator.pop(c);goalForm(g);},icon:PaydayAppIcon(Icons.edit_outlined),label:LText('Edit goal')),
-  ]));
- }
  /// Plan rows use the shared row, so long amounts shrink instead of breaking the layout.
  Widget planRow(String title,String subtitle,String value,VoidCallback onTap)=>listRow(onTap:onTap,
   leading:PaydayCategoryIcon(title,size:38),title:rowTitle(title),subtitle:subtitle,amount:value);
@@ -184,10 +176,11 @@ extension _RecordsBudgetsSavings on _FinanceState {
   ]);
  }
  Widget savings(Map<String,List<RowData>> d){
-  final pool=totalPool(d),used=allocated(d),goals=list(d,'goals'),allocations=list(d,'allocations');
+  final pool=totalPool(d);
   // Savings has no month switcher, so everything here is the current month.
-  // Reading the month picked on another tab showed allocations for the wrong month.
   final now=DateTime.now(),current=monthKey(now);
+  final reserves=list(d,'reserves');
+  final thisMonthShare=reserves.fold<int>(0,(n,r)=>n+reserveState(d,r).remainingThisMonth);
   final thisMonth=balanceFor(d,current).savingsNet;
   return Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
    // Everything saved so far, on the royal-blue hero like Home.
@@ -201,7 +194,6 @@ extension _RecordsBudgetsSavings on _FinanceState {
       child:LText(money(pool),style:TextStyle(fontFamily:'Bricolage',fontSize:PaydayType.display,fontWeight:FontWeight.w800,color:paydaySand,letterSpacing:-1,fontFeatures:PaydayText.tabular))),
      SizedBox(height:4),
      LText('${thisMonth>=0?'+':'−'}${money(thisMonth.abs())} this month',style:TextStyle(color:PaydayColors.heroMuted)),
-     if(pool-used>0)LText('Unassigned: ${money(pool-used)}',style:TextStyle(color:PaydayColors.heroMuted,fontSize:PaydayType.caption)),
     ])),
    SizedBox(height:12),
    Row(children:[
@@ -211,19 +203,14 @@ extension _RecordsBudgetsSavings on _FinanceState {
     Expanded(child:OutlinedButton.icon(key:ValueKey('savings-take'),style:OutlinedButton.styleFrom(minimumSize:Size.fromHeight(50)),
      onPressed:()=>transactionForm(null,initialType:'Savings in'),icon:PaydayAppIcon(Icons.repeat,size:20),label:LText('Take out'))),
    ]),
-   header('Goals',action:TextButton(key:ValueKey('goal-new'),onPressed:()=>goalForm(null),child:LText('New goal',style:TextStyle(fontWeight:FontWeight.w700)))),
-   if(goals.isEmpty)PaydayEmpty(icon:Icons.savings_outlined,message:'No savings goals yet. Tap New to add one.')
-   else groupedRows([for(final g in goals)Builder(builder:(_){
-    final sum=allocations.where((x)=>val(x,'goal_id')==val(g,'id')).fold(0,(n,x)=>n+val(x,'amount'));
-    final target=val(g,'target');
-    return listRow(key:ValueKey('goal-${val(g,'id')}'),onTap:()=>goalActions(d,g),leading:iconTile(Icons.savings_outlined),
-     title:rowTitle(st(g,'name'),raw:true),subtitle:'${money(sum)} / ${money(target)}',
-     amount:'${target<=0?0:(sum*100/target).clamp(0,100).round()}%',progress:target<=0?0.0:sum/target);
-   })]),
+   SizedBox(height:12),
+   // Only goals with a due date have a monthly amount; it is already held back in Safe to spend.
+   summaryLine('Put aside this month',money(thisMonthShare),key:ValueKey('goals-summary'),
+    trailing:IconButton(key:ValueKey('reserves-help'),tooltip:tr(context,'How goals work'),onPressed:reservesHelp,
+     icon:PaydayAppIcon(Icons.info_outline,size:20,color:muted))),
+   header('Goals',action:TextButton(key:ValueKey('goal-new'),onPressed:()=>reserveForm(null),child:LText('New goal',style:TextStyle(fontWeight:FontWeight.w700)))),
+   goalRows(d),
    SizedBox(height:8),
-   header('Allocations for ${monthLabel(now)}'),
-   if(allocations.any((x)=>st(x,'month')==current))groupedRows([...allocations.where((x)=>st(x,'month')==current).map((a){final g=goals.where((x)=>val(x,'id')==val(a,'goal_id')).firstOrNull;return tile(divider:false,g==null?tr(context,'Goal deleted'):st(g,'name'),monthLabel(now),money(val(a,'amount')),rawTitle:true,onTap:()=>confirmDelete('Delete allocation?',()=>store.deleteAllocation(val(a,'id'))),icon:Icons.check_circle_outline);})]),
-   if(allocations.where((x)=>st(x,'month')==current).isEmpty)Padding(padding:EdgeInsets.all(10),child:LText('After closing the month, allocate confirmed savings to your goals.')),
    SizedBox(height:10),FilledButton.tonalIcon(onPressed:(){setState(()=>selected=DateTime(now.year,now.month));openTool(4);},icon:PaydayAppIcon(Icons.fact_check_outlined),label:LText('Review ${monthLabel(now)}'))
   ]);
  }

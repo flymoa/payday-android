@@ -50,7 +50,7 @@ class OfflineStore {
    // Rollback path: keep using the untouched unencrypted file; retry next launch.
    if(await fileIsPlainSqlite(file))password=null;
   }
-  _database=await cipher.openDatabase(file,password:password,version:5,onCreate:(d,v) async {
+  _database=await cipher.openDatabase(file,password:password,version:6,onCreate:(d,v) async {
    await d.execute('CREATE TABLE transactions(id INTEGER PRIMARY KEY AUTOINCREMENT, date TEXT NOT NULL, type TEXT NOT NULL, category TEXT NOT NULL, description TEXT NOT NULL DEFAULT "", amount INTEGER NOT NULL, note TEXT NOT NULL DEFAULT "", bill_id TEXT NOT NULL DEFAULT "", account TEXT NOT NULL DEFAULT "Cash")');
    await d.execute('CREATE INDEX ix_transactions_date ON transactions(date)');
    await d.execute('CREATE TABLE budgets(month TEXT NOT NULL, category TEXT NOT NULL, amount INTEGER NOT NULL, PRIMARY KEY(month, category))');
@@ -65,8 +65,10 @@ class OfflineStore {
    await d.execute('CREATE TABLE settings(key TEXT PRIMARY KEY, value TEXT NOT NULL)');
    final batch=d.batch();
    for(final c in defaultCategories.entries) { batch.insert('categories',{'name':c.key,'group_name':c.value}); }
+   // The same three starter goals as before, now goals with no due date.
+   final startMonth=monthKey(DateTime.now());
    for(final g in [('Emergency fund',2000000),('Holiday',1500000),('New computer',1500000)]) {
-    batch.insert('goals',{'name':g.$1,'target':g.$2});
+    batch.insert('reserves',{'name':g.$1,'target':g.$2,'funded':0,'due':'','start_month':startMonth});
    }
    for(final entry in {'buffer':'20000','opening_savings':'0','opening_cash':'0','salary_day':'1','currency':'MAD'}.entries){
     batch.insert('settings',{'key':entry.key,'value':entry.value});
@@ -79,6 +81,8 @@ class OfflineStore {
    if(oldVersion<4)await d.execute("ALTER TABLE transactions ADD COLUMN account TEXT NOT NULL DEFAULT 'Cash'");
    // Monthly bills: existing bills stay one-off until the user turns repeating on.
    if(oldVersion<5)await d.execute('ALTER TABLE bills ADD COLUMN repeat_monthly INTEGER NOT NULL DEFAULT 0');
+   // Goals and reserves became one feature: old goals turn into goals without a due date.
+   if(oldVersion<6)await mergeGoalsIntoReserves(d);
   });
   return _database!;
  }
@@ -110,18 +114,19 @@ class OfflineStore {
    if(await monthIsClosed(executor,month))throw StateError(closedMonthMessage);
   }
  }
- /// Savings pool as the Savings screen shows it, read inside the caller's transaction.
- static Future<int> _savingsPool(DatabaseExecutor executor)async{
-  final opening=await executor.query('settings',columns:['value'],where:'key=?',whereArgs:['opening_savings']);
-  final net=Sqflite.firstIntValue(await executor.rawQuery(
-   "SELECT COALESCE(SUM(CASE WHEN type='Savings out' THEN amount WHEN type='Savings in' THEN -amount ELSE 0 END),0) FROM transactions"))??0;
-  final extra=Sqflite.firstIntValue(await executor.rawQuery(
-   'SELECT COALESCE(SUM(extra),0) FROM month_closes WHERE entries_ok=1 AND balance_ok=1'))??0;
-  return savingsPool(opening:int.tryParse(opening.firstOrNull?['value']?.toString()??'')??0,
-   transferredOut:net>0?net:0,transferredIn:net<0?-net:0,confirmedExtra:extra);
+ /// Old savings goals (and the money allocated to them) become goals with no due
+ /// date, stored as reserves. Safe to run again: it only moves what is still there.
+ static Future<void> mergeGoalsIntoReserves(DatabaseExecutor d,{DateTime? now})async{
+  final month=monthKey(now??DateTime.now());
+  final goals=await d.query('goals');
+  for(final g in goals){
+   final id=(g['id'] as num).toInt(),target=(g['target'] as num).toInt();
+   final funded=Sqflite.firstIntValue(await d.rawQuery('SELECT COALESCE(SUM(amount),0) FROM allocations WHERE goal_id=?',[id]))??0;
+   await d.insert('reserves',{'name':g['name'],'target':target<funded?funded:target,'funded':funded,'due':'','start_month':month});
+  }
+  await d.delete('allocations');
+  await d.delete('goals');
  }
- static Future<int> _allocatedTotal(DatabaseExecutor executor)async=>
-  Sqflite.firstIntValue(await executor.rawQuery('SELECT COALESCE(SUM(amount),0) FROM allocations'))??0;
  Future<void> saveTransaction({int? id,required String date,required String type,required String category,required int amount,required String description,required String note,required String billId,String? account}) async{
   if(!['Income','Expense','Savings out','Savings in',kridiIn,kridiOut].contains(type) || amount<=0)throw ArgumentError('Invalid entry');
   if(account!=null&&!walletNames.contains(account))throw ArgumentError('Invalid entry');
@@ -198,32 +203,6 @@ class OfflineStore {
   });
  }
 
- Future<void> saveGoal({int? id,required String name,required int target}) async{
-  if(name.trim().isEmpty || target<=0) throw ArgumentError('Invalid goal');
-  final d=await db;
-  if(id==null){await d.insert('goals',{'name':name.trim(),'target':target});}
-  else{await d.update('goals',{'name':name.trim(),'target':target},where:'id=?',whereArgs:[id]);}
- }
- Future<void> allocate(String month,int goalId,int amount) async {
-  if(amount<=0)throw ArgumentError('Invalid allocation');
-  // Every rule is re-checked inside the write transaction, so a stale form or a
-  // quick double tap cannot allocate money that is not there.
-  await (await db).transaction((txn)async{
-   final goals=Sqflite.firstIntValue(await txn.rawQuery('SELECT COUNT(*) FROM goals WHERE id=?',[goalId]))??0;
-   if(goals==0)throw StateError('This savings goal no longer exists.');
-   if(!await monthIsClosed(txn,month))throw StateError('Close this month before allocating savings.');
-   if(amount>await _savingsPool(txn)-await _allocatedTotal(txn))throw StateError('Allocation exceeds available savings.');
-   await txn.insert('allocations',{'month':month,'goal_id':goalId,'amount':amount});
-  });
- }
- /// Removes the goal and its allocations; that money returns to unassigned savings.
- Future<void> deleteGoal(int id)async{
-  await (await db).transaction((txn)async{
-   await txn.delete('allocations',where:'goal_id=?',whereArgs:[id]);
-   await txn.delete('goals',where:'id=?',whereArgs:[id]);
-  });
- }
- Future<void> deleteAllocation(int id) async => (await db).delete('allocations',where:'id=?',whereArgs:[id]);
  Future<void> saveBill({int? id,required String code,required String name,required String due,required int amount,required String category,required String note,bool repeatMonthly=false}) async{
   if(code.trim().isEmpty||name.trim().isEmpty||amount<=0)throw ArgumentError('Invalid bill');
   final v={'code':code.trim(),'name':name.trim(),'due':due,'amount':amount,'category':category,'note':note,'repeat_monthly':repeatMonthly?1:0};
@@ -399,25 +378,11 @@ class OfflineStore {
      "SELECT COALESCE(SUM(CASE WHEN kind='add' THEN amount ELSE -amount END),0) FROM reserve_movements WHERE reserve_id=?",[id]))??0;
    final balance=(reserve['funded'] as num).toInt()+net;
    var moved=0;
-   if(balance<target){
-    final month=monthKey(today);
-    if(balance>0&&await monthIsClosed(txn,month))throw StateError(closedMonthMessage);
-    final existing=await txn.query('goals',where:'name=?',whereArgs:[name]);
-    final int goalId;
-    if(existing.isEmpty){
-     goalId=await txn.insert('goals',{'name':name,'target':target});
-    }else{
-     goalId=(existing.single['id'] as num).toInt();
-     final allocated=Sqflite.firstIntValue(await txn.rawQuery('SELECT COALESCE(SUM(amount),0) FROM allocations WHERE goal_id=?',[goalId]))??0;
-     final needed=allocated+balance;
-     if((existing.single['target'] as num).toInt()<needed)await txn.update('goals',{'target':needed},where:'id=?',whereArgs:[goalId]);
-    }
-    if(balance>0){
-     await txn.insert('transactions',{'date':dayKey(today),'type':'Savings out','category':'Savings','amount':balance,
-      'description':name,'note':'Moved from a deleted reserve','bill_id':''});
-     await txn.insert('allocations',{'month':month,'goal_id':goalId,'amount':balance});
-     moved=balance;
-    }
+   if(balance<target&&balance>0){
+    if(await monthIsClosed(txn,monthKey(today)))throw StateError(closedMonthMessage);
+    await txn.insert('transactions',{'date':dayKey(today),'type':'Savings out','category':'Savings','amount':balance,
+     'description':name,'note':'Moved from a deleted goal','bill_id':''});
+    moved=balance;
    }
    await txn.delete('reserve_movements',where:'reserve_id=?',whereArgs:[id]);
    await txn.delete('reserves',where:'id=?',whereArgs:[id]);
@@ -438,24 +403,15 @@ class OfflineStore {
     'month':month,'entries_ok':entriesOk?1:0,'balance_ok':balanceOk?1:0,
     'extra':extra,'opening_balance':openingBalance
    }, conflictAlgorithm:ConflictAlgorithm.replace);
-   // Lowering confirmed extra savings must not leave goals over-allocated.
-   if(await _allocatedTotal(txn)>await _savingsPool(txn)){
-    throw StateError('Extra savings cannot be lower than money already allocated to goals.');
-   }
   });
  }
  /// Unlocks a closed month. Its entered values stay available for the next close.
  Future<void> reopenMonth(String month)async{
   await (await db).transaction((txn)async{
    if(!await monthIsClosed(txn,month))return;
-   final allocations=Sqflite.firstIntValue(await txn.rawQuery('SELECT COUNT(*) FROM allocations WHERE month=?',[month]))??0;
-   if(allocations>0)throw StateError('Remove this month\'s allocations before reopening it.');
    await txn.update('month_closes',{'entries_ok':0,'balance_ok':0},where:'month=?',whereArgs:[month]);
    final m=monthFromKey(month);
    await txn.delete('settings',where:'key=?',whereArgs:['budget_carry_${monthKey(DateTime(m.year,m.month+1))}']);
-   if(await _allocatedTotal(txn)>await _savingsPool(txn)){
-    throw StateError('Reopening would leave more allocated than your savings. Remove an allocation first.');
-   }
   });
  }
  Future<List<RecurringRule>> recurringRules()async{
@@ -615,6 +571,8 @@ class OfflineStore {
     }
    }
    for(final row in localDeviceSettings){await txn.insert('settings',row);}
+   // Backups made before goals and reserves were merged still carry old goals.
+   await mergeGoalsIntoReserves(txn);
    // Export reminders belong to this installation, not the imported file.
    await txn.delete('settings',where:'key IN (?, ?)',whereArgs:['last_backup_export','backup_snooze_until']);
   });
@@ -633,6 +591,8 @@ class OfflineStore {
    if(value is! String&&value is! num)return false;
    if(table=='settings')continue;
    if(_wholeNumbers.contains(key)&&(value is! num||value!=value.roundToDouble()))return false;
+   // A goal without a due date stores an empty due.
+   if(table=='reserves'&&key=='due'&&value=='')continue;
    if(_dayColumns.contains(key)&&(value is! String||!_day.hasMatch(value)||DateTime.tryParse(value)==null))return false;
    if(_monthColumns.contains(key)&&(value is! String||!_month.hasMatch(value)))return false;
   }

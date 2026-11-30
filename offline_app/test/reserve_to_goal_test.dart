@@ -20,21 +20,15 @@ void main() {
   });
   tearDown(() async => db.close());
 
-  Future<int> reserve(String name, int target, int funded) =>
+  Future<int> goal(String name, int target, int funded) =>
       db.insert('reserves', {'name': name, 'target': target, 'funded': funded, 'due': '2027-02-17', 'start_month': '2026-09'});
 
-  test('an unfinished reserve becomes a savings goal with the same name, target and money', () async {
-    final id = await reserve('Ramadan', 300000, 100000);
+  test('deleting an unfinished goal moves its money back to savings', () async {
+    final id = await goal('Ramadan', 300000, 100000);
     await db.insert('reserve_movements', {'reserve_id': id, 'date': '2026-10-02', 'kind': 'add', 'amount': 50000});
     expect(await store.deleteReserveKeepingMoney(id, now: today), 150000);
     expect(await db.query('reserves'), isEmpty);
     expect(await db.query('reserve_movements'), isEmpty);
-    final goal = (await db.query('goals')).single;
-    expect(goal['name'], 'Ramadan');
-    expect(goal['target'], 300000);
-    final allocation = (await db.query('allocations')).single;
-    expect(allocation['goal_id'], goal['id']);
-    expect(allocation['amount'], 150000);
     final move = (await db.query('transactions')).single;
     expect(move['type'], 'Savings out');
     expect(move['amount'], 150000);
@@ -42,38 +36,64 @@ void main() {
     expect(move['description'], 'Ramadan');
   });
 
-  test('an empty unfinished reserve still leaves its goal behind', () async {
-    final id = await reserve('Aid', 200000, 0);
-    expect(await store.deleteReserveKeepingMoney(id, now: today), 0);
-    expect((await db.query('goals')).single['target'], 200000);
-    expect(await db.query('transactions'), isEmpty);
-    expect(await db.query('allocations'), isEmpty);
-  });
-
-  test('a goal with the same name is reused and its target raised if needed', () async {
-    final goal = await db.insert('goals', {'name': 'Ramadan', 'target': 50000});
-    await db.insert('allocations', {'month': '2026-10', 'goal_id': goal, 'amount': 40000});
-    final id = await reserve('Ramadan', 300000, 100000);
-    await store.deleteReserveKeepingMoney(id, now: today);
-    final goals = await db.query('goals');
-    expect(goals, hasLength(1));
-    expect(goals.single['target'], 140000);
-    expect((await db.query('allocations')).fold<int>(0, (n, r) => n + (r['amount'] as int)), 140000);
-  });
-
-  test('a fully funded reserve is removed without touching savings', () async {
-    final id = await reserve('School', 100000, 100000);
+  test('an empty goal is removed without a transfer', () async {
+    final id = await goal('Aid', 200000, 0);
     expect(await store.deleteReserveKeepingMoney(id, now: today), 0);
     expect(await db.query('reserves'), isEmpty);
-    expect(await db.query('goals'), isEmpty);
+    expect(await db.query('transactions'), isEmpty);
+  });
+
+  test('a fully funded goal is removed without touching savings', () async {
+    final id = await goal('School', 100000, 100000);
+    expect(await store.deleteReserveKeepingMoney(id, now: today), 0);
+    expect(await db.query('reserves'), isEmpty);
     expect(await db.query('transactions'), isEmpty);
   });
 
   test('a closed current month blocks the move and changes nothing', () async {
     await db.insert('month_closes', {'month': '2026-11', 'entries_ok': 1, 'balance_ok': 1});
-    final id = await reserve('Ramadan', 300000, 100000);
+    final id = await goal('Ramadan', 300000, 100000);
     await expectLater(store.deleteReserveKeepingMoney(id, now: today), throwsStateError);
     expect(await db.query('reserves'), hasLength(1));
-    expect(await db.query('goals'), isEmpty);
+  });
+
+  group('old savings goals become goals with no due date', () {
+    test('their allocated money is kept as the money already saved', () async {
+      final holiday = await db.insert('goals', {'name': 'Holiday', 'target': 1500000});
+      await db.insert('goals', {'name': 'Computer', 'target': 800000});
+      await db.insert('allocations', {'month': '2026-09', 'goal_id': holiday, 'amount': 300000});
+      await db.insert('allocations', {'month': '2026-10', 'goal_id': holiday, 'amount': 200000});
+      await OfflineStore.mergeGoalsIntoReserves(db, now: today);
+      final rows = await db.query('reserves', orderBy: 'id');
+      expect(rows, hasLength(2));
+      expect(rows[0]['name'], 'Holiday');
+      expect(rows[0]['funded'], 500000);
+      expect(rows[0]['target'], 1500000);
+      expect(rows[0]['due'], '');
+      expect(rows[0]['start_month'], '2026-11');
+      expect(rows[1]['funded'], 0);
+      expect(await db.query('goals'), isEmpty);
+      expect(await db.query('allocations'), isEmpty);
+    });
+
+    test('a goal over-allocated past its target raises the target', () async {
+      final id = await db.insert('goals', {'name': 'Car', 'target': 100000});
+      await db.insert('allocations', {'month': '2026-09', 'goal_id': id, 'amount': 120000});
+      await OfflineStore.mergeGoalsIntoReserves(db, now: today);
+      expect((await db.query('reserves')).single['target'], 120000);
+    });
+
+    test('running it again changes nothing', () async {
+      final id = await db.insert('goals', {'name': 'Car', 'target': 100000});
+      await db.insert('allocations', {'month': '2026-09', 'goal_id': id, 'amount': 20000});
+      await OfflineStore.mergeGoalsIntoReserves(db, now: today);
+      await OfflineStore.mergeGoalsIntoReserves(db, now: today);
+      expect(await db.query('reserves'), hasLength(1));
+    });
+
+    test('a goal without a due date is a valid backup row', () {
+      expect(OfflineStore.validBackupRow('reserves', {'id': 1, 'name': 'Car', 'target': 100000, 'funded': 0, 'due': '', 'start_month': '2026-11'}), isTrue);
+      expect(OfflineStore.validBackupRow('bills', {'due': ''}), isFalse);
+    });
   });
 }

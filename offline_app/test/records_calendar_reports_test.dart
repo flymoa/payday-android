@@ -84,8 +84,8 @@ void main() {
     await t.pumpAndSettle();
     await t.tap(find.byKey(const ValueKey('bottom-3')));
     await t.pumpAndSettle();
-    for (final label in ['Objectifs', 'Réserves', 'Kridi', 'Daret', 'Comptes']) {
-      final text = t.widget<Text>(find.descendant(of: find.byKey(ValueKey('subtab-3-${['Objectifs', 'Réserves', 'Kridi', 'Daret', 'Comptes'].indexOf(label)}')), matching: find.byType(Text)));
+    for (final label in ['Objectifs', 'Kridi', 'Daret', 'Comptes']) {
+      final text = t.widget<Text>(find.descendant(of: find.byKey(ValueKey('subtab-3-${['Objectifs', 'Kridi', 'Daret', 'Comptes'].indexOf(label)}')), matching: find.byType(Text)));
       expect(text.style?.fontSize, 14, reason: label);
       expect(text.overflow, isNot(TextOverflow.ellipsis), reason: label);
     }

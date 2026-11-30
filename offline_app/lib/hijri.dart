@@ -63,14 +63,14 @@ DateTime _nextYearly(DateTime today, int month, int day) {
   return thisYear.isBefore(start) ? DateTime(today.year + 1, month, day) : thisYear;
 }
 
-/// When the money should be ready: the day before Ramadan or Eid starts,
-/// 1 September for the school year, 1 July for the summer.
+/// When the money should be ready: 7 days before Ramadan starts, 15 days
+/// before Eid al-Adha, 1 September for the school year, 1 July for the summer.
 DateTime seasonDueDate(SeasonPreset preset, DateTime today) {
   switch (preset) {
     case SeasonPreset.ramadan:
-      return nextHijriOccurrence(today.add(const Duration(days: 1)), 9, 1).subtract(const Duration(days: 1));
+      return nextHijriOccurrence(today.add(const Duration(days: 8)), 9, 1).subtract(const Duration(days: 7));
     case SeasonPreset.eidAlAdha:
-      return nextHijriOccurrence(today.add(const Duration(days: 1)), 12, 10).subtract(const Duration(days: 1));
+      return nextHijriOccurrence(today.add(const Duration(days: 16)), 12, 10).subtract(const Duration(days: 15));
     case SeasonPreset.backToSchool:
       return _nextYearly(today.add(const Duration(days: 1)), 9, 1);
     case SeasonPreset.summer:

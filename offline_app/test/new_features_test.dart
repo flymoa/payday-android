@@ -51,8 +51,10 @@ void main() {
       }
       expect(seasonDueDate(SeasonPreset.backToSchool, today), DateTime(2027, 9, 1));
       expect(seasonDueDate(SeasonPreset.summer, DateTime(2026, 3, 1)), DateTime(2026, 7, 1));
-      // Ramadan 1448 starts around 7–8 February 2027: money is due the day before.
-      expect(seasonDueDate(SeasonPreset.ramadan, today).difference(DateTime(2027, 2, 7)).inDays.abs(), lessThanOrEqualTo(2));
+      // Ramadan 1448 starts around 7–8 February 2027: money is due 7 days before.
+      expect(seasonDueDate(SeasonPreset.ramadan, today).difference(DateTime(2027, 1, 31)).inDays.abs(), lessThanOrEqualTo(2));
+      // Eid al-Adha 1448 is around 16–17 May 2027: money is due 15 days before.
+      expect(seasonDueDate(SeasonPreset.eidAlAdha, today).difference(DateTime(2027, 5, 1)).inDays.abs(), lessThanOrEqualTo(2));
     });
   });
 
