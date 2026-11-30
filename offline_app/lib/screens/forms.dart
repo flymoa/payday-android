@@ -446,33 +446,6 @@ extension _Forms on _FinanceState {
     if(c.mounted){if(success){Navigator.pop(c);}else{rebuild(()=>saving=false);}}
    },child:LText(saving?'Saving…':'Add category'))]));
  }
- Future<void> goalForm(RowData? existing) async{
-  final name=TextEditingController(text:existing==null?'':st(existing,'name')),target=TextEditingController(text:existing==null?'':inputNumber(val(existing,'target')));
-  await sheet(existing==null?'Add savings goal':'Edit savings goal',(c,rebuild)=>Column(children:[field(name,'Goal name'),field(target,'Target (${currencyLabel(currency,language)})',number:true),
-   FilledButton(onPressed:()async{final n=amount(target);if(n==null)return inputError('Invalid target');final saveSucceeded=await execute(()=>store.saveGoal(id:existing==null?null:val(existing,'id'),name:name.text,target:n));if(saveSucceeded&&c.mounted)Navigator.pop(c);},child:LText('Save goal')),
-   if(existing!=null)Padding(padding:EdgeInsets.only(top:8),child:TextButton(onPressed:()async{
-    final ok=await showDialog<bool>(context:c,builder:(dialog)=>AlertDialog(
-     title:LText('Delete this goal and its allocations?'),
-     content:LText('Money allocated to this goal returns to unassigned savings.'),
-     actions:[TextButton(onPressed:()=>Navigator.pop(dialog,false),child:LText('Cancel')),
-      FilledButton(onPressed:()=>Navigator.pop(dialog,true),child:LText('Delete'))]));
-    if(ok!=true||!c.mounted)return;
-    final deleted=await execute(()=>store.deleteGoal(val(existing,'id')));if(deleted&&c.mounted)Navigator.pop(c);
-   },child:LText('Delete goal')))]));
- }
- Future<void> allocationForm(Map<String,List<RowData>> d,RowData goal)async{
-  final remaining=totalPool(d)-allocated(d),a=TextEditingController();
-  await sheet('Allocate to ${st(goal,'name')}',(c,rebuild)=>Column(children:[
-   LText('Unassigned savings: ${money(remaining)}\nAllocations are not new savings.'),
-   SizedBox(height:12),field(a,'Amount (${currencyLabel(currency,language)})',number:true),
-   FilledButton(onPressed:()async{
-    final n=amount(a);if(n==null||n>remaining)return inputError('Allocation exceeds available savings.');
-    // Month must have been reviewed and closed, as in the spreadsheet.
-    final closing=list(d,'month_closes').where((x)=>st(x,'month')==month&&val(x,'entries_ok')==1&&val(x,'balance_ok')==1);
-    if(closing.isEmpty)return inputError('Close this month before allocating savings.');
-    final saveSucceeded=await execute(()=>store.allocate(month,val(goal,'id'),n));if(saveSucceeded&&c.mounted)Navigator.pop(c);
-   },child:LText('Allocate savings'))]));
- }
  Future<void> repeatBillForm(RowData bill)async{
   final due=nextBillDue(parseDay(st(bill,'due')));
   var saving=false;
@@ -616,64 +589,88 @@ extension _Forms on _FinanceState {
   final h=HijriDate.fromGregorian(date);
   return '≈ ${h.day} ${tr(context,hijriMonthNames[h.month-1])} ${h.year}';
  }
+ /// Create or edit a goal. A goal with a due date has a monthly amount tied to Safe to
+ /// spend; a goal with no due date is flexible and never changes Safe to spend.
  Future<void> reserveForm(RowData? existing)async{
   final name=TextEditingController(text:existing==null?'':st(existing,'name'));
   final target=TextEditingController(text:existing==null?'':inputNumber(val(existing,'target')));
   final funded=TextEditingController(text:existing==null?'0':inputNumber(val(existing,'funded')));
-  var due=existing==null?DateTime(DateTime.now().year+1,1):parseDay(st(existing,'due'));
+  var hasDate=existing==null||st(existing,'due').isNotEmpty;
+  var due=existing==null||st(existing,'due').isEmpty?DateTime(DateTime.now().year+1,1):parseDay(st(existing,'due'));
   var start=existing==null?DateTime.now():monthFromKey(st(existing,'start_month'));
-  await sheet(existing==null?'Create a reserve':'Edit reserve target',(c,rebuild)=>Column(
-   crossAxisAlignment:CrossAxisAlignment.start,children:[
+  await sheet(existing==null?'New goal':'Edit goal',(c,rebuild)=>StatefulBuilder(builder:(c,rebuild){
+   final t=amount(target),f=amount(funded,allowZero:true)??0;
+   final months=hasDate&&t!=null?(((lastSavingMonth(due).year-start.year)*12+lastSavingMonth(due).month-start.month+1).clamp(1,1000)).toInt():0;
+   final share=hasDate&&t!=null?monthlyReserveTopUp(t,f,due,DateTime(start.year,start.month)):0;
+   return Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
    if(existing==null)...[
-    LText('Quick start',style:TextStyle(fontFamily:'Bricolage',fontWeight:FontWeight.w800,fontSize:16)),SizedBox(height:8),
     Wrap(spacing:8,runSpacing:8,children:[for(final p in SeasonPreset.values)PaydayPill(key:ValueKey('season-${p.name}'),label:seasonPresetNames[p]!,
      selected:name.text==tr(context,seasonPresetNames[p]!),onTap:()=>rebuild((){
-      name.text=tr(context,seasonPresetNames[p]!);due=seasonDueDate(p,DateTime.now());
+      name.text=tr(context,seasonPresetNames[p]!);due=seasonDueDate(p,DateTime.now());hasDate=true;
       start=DateTime(DateTime.now().year,DateTime.now().month);
      }))]),
     SizedBox(height:16),
    ],
-   field(name,'Reserve name (e.g. Vacation)'),
+   field(name,'Goal name'),
    field(target,'Total target (${currencyLabel(currency,language)})',number:true),
    if(existing==null)field(funded,'Already put aside before using Payday (${currencyLabel(currency,language)})',number:true),
    if(existing!=null)Padding(padding:EdgeInsets.only(bottom:10),
      child:LText('Original opening funds: ${money(val(existing,'funded'))}. '
       'Use Add money / Take out to record changes.',
       style:TextStyle(color:muted,fontSize:PaydayType.caption))),
-   if(existing==null)Padding(padding:EdgeInsets.only(bottom:10),child:LText(
-     'Opening funds are money already saved before this app. '
-     'They are not deducted again from cash. New deposits must use Add money.',
-     style:TextStyle(color:muted,fontSize:PaydayType.caption))),
-   TextButton(onPressed:()async{final p=await showDatePicker(context:c,initialDate:due,
-    firstDate:DateTime(2000),lastDate:DateTime(2100));if(p!=null)rebuild(()=>due=p);},
-    child:LText('Due: ${uiDay(due)}')),
-   Padding(padding:EdgeInsetsDirectional.only(start:12,bottom:6),child:LText(hijriLabel(due),style:TextStyle(color:muted,fontSize:PaydayType.caption))),
-   TextButton(onPressed:()async{final p=await showDatePicker(context:c,initialDate:start,
-    firstDate:DateTime(2000),lastDate:DateTime(2100));if(p!=null)rebuild(()=>start=p);},
-    child:LText('Start month: ${monthLabel(start)}')),
+   SwitchListTile(key:ValueKey('goal-has-date'),contentPadding:EdgeInsets.zero,value:hasDate,
+    title:LText('Set a due date'),subtitle:LText('Without a date the goal is flexible and does not change Safe to spend.'),
+    onChanged:(v)=>rebuild(()=>hasDate=v)),
+   if(hasDate)...[
+    TextButton(key:ValueKey('goal-due'),onPressed:()async{final p=await showDatePicker(context:c,initialDate:due,
+     firstDate:DateTime(2000),lastDate:DateTime(2100));if(p!=null)rebuild(()=>due=p);},
+     child:LText('Ready by ${shortDay(dayKey(due))}')),
+    Padding(padding:EdgeInsetsDirectional.only(start:12,bottom:6),child:LText(hijriLabel(due),style:TextStyle(color:muted,fontSize:PaydayType.caption))),
+    if(t!=null&&t>f)Container(key:ValueKey('goal-plan'),width:double.infinity,padding:EdgeInsets.all(12),margin:EdgeInsets.only(top:4,bottom:8),
+     decoration:BoxDecoration(color:jade.withValues(alpha:.07),borderRadius:BorderRadius.circular(PaydayRadius.md)),
+     child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+      LText('Set aside each month: ${money(share)}',style:TextStyle(fontWeight:FontWeight.w700,color:jade,fontSize:13)),
+      if(months>1)LText('for $months months',style:TextStyle(fontSize:PaydayType.caption,color:muted)),
+      SizedBox(height:2),LText('Held back from your Safe to spend each month.',style:TextStyle(fontSize:PaydayType.caption,color:muted)),
+     ])),
+   ],
    if(existing!=null)TextButton(onPressed:()async{
      Navigator.pop(c);
      final d=await store.snapshot();if(!mounted)return;
      final saved=Ledger(d).reserveFundedAt(existing,'9999-12'),goal=st(existing,'name').trim(),aim=val(existing,'target');
-     // Unfinished reserve: its money is savings, so it moves to a savings goal with the same name.
-     final keep=saved<aim;
-     await confirmDelete('Delete reserve?',()=>store.deleteReserveKeepingMoney(val(existing,'id')),
-      message:keep?(saved>0?'${money(saved)} moves to Savings, into a goal called $goal with a target of ${money(aim)}.'
-        :'A savings goal called $goal with a target of ${money(aim)} takes its place.')
-       :'This reserve reached its target. It is removed with its history.',
-      saved:keep?'Moved to Savings: $goal.':'Reserve deleted.');
-    },child:LText('Delete reserve',style:TextStyle(color:danger))),
-  ]),footer:(c,rebuild)=>FilledButton(
+     final keep=saved<aim&&saved>0;
+     await confirmDelete('Delete goal?',()=>store.deleteReserveKeepingMoney(val(existing,'id')),
+      message:keep?'${money(saved)} moves back to Savings.':'The goal is removed with its history.',
+      saved:keep?'Moved to Savings: $goal.':'Goal deleted.');
+    },child:LText('Delete goal',style:TextStyle(color:danger))),
+  ]);
+  }),footer:(c,rebuild)=>FilledButton(key:ValueKey('goal-save'),
    onPressed:()async{
     final t=amount(target),f=amount(funded,allowZero:true);
-    if(t==null||f==null||f>t || due.isBefore(DateTime(start.year,start.month))){
+    if(t==null||f==null||f>t||(hasDate&&due.isBefore(DateTime(start.year,start.month)))){
      return inputError('Check the target, opening funds and dates.');
+    }
+    // A date that is almost here is only a warning, never a reason to block or to take the rest from this month's budget.
+    final tooClose=hasDate&&t>f&&due.difference(DateTime.now()).inDays<30&&!due.isBefore(DateTime(DateTime.now().year,DateTime.now().month,DateTime.now().day));
+    if(tooClose){
+     final keepDate=await showDialog<bool>(context:c,builder:(dialog)=>AlertDialog(
+      key:ValueKey('goal-close-dialog'),
+      title:LText('The due date is very close'),
+      content:Column(mainAxisSize:MainAxisSize.min,crossAxisAlignment:CrossAxisAlignment.start,children:[
+       LText('There is little time left to reach this goal. Pick a later date or add money now.'),
+       SizedBox(height:12),
+       Container(width:double.infinity,padding:EdgeInsets.all(12),decoration:BoxDecoration(color:amber.withValues(alpha:.12),borderRadius:BorderRadius.circular(PaydayRadius.sm)),
+        child:LText('Still to save: ${money(t-f)} · ${due.difference(DateTime.now()).inDays} days',style:TextStyle(fontWeight:FontWeight.w700))),
+      ]),
+      actions:[TextButton(onPressed:()=>Navigator.pop(dialog,true),child:LText('Keep this date')),
+       FilledButton(onPressed:()=>Navigator.pop(dialog,false),child:LText('Choose another date'))]));
+     if(keepDate!=true)return;
     }
     final success=await execute(()=>store.saveReserve(
      id:existing==null?null:val(existing,'id'),
-     name:name.text,target:t,funded:f,due:dayKey(due),startMonth:monthKey(start)));
+     name:name.text,target:t,funded:f,due:hasDate?dayKey(due):'',startMonth:monthKey(start)));
     if(success&&c.mounted)Navigator.pop(c);
-   },child:LText('Save reserve')),
+   },child:LText('Save goal')),
   );
  }
  Future<void> monthCloseForm(Map<String,List<RowData>> d)async{
