@@ -91,61 +91,6 @@ void main() {
     });
   });
 
-  group('allocations', () {
-    test('rejects an open month, unknown goal and amounts above unassigned savings', () async {
-      await db.insert('transactions', {'date': '2026-09-01', 'type': 'Savings out', 'category': 'Savings', 'amount': 100000});
-      await expectLater(store.allocate('2026-09', 1, 1000), throwsA(isA<StateError>()));
-      await closeMonth('2026-09');
-      await expectLater(store.allocate('2026-09', 99, 1000), throwsA(isA<StateError>()));
-      await store.allocate('2026-09', 1, 60000);
-      await expectLater(store.allocate('2026-09', 1, 40001), throwsA(isA<StateError>()));
-      await store.allocate('2026-09', 1, 40000);
-      expect(await db.query('allocations'), hasLength(2));
-    });
-
-    test('lowering extra savings cannot leave goals over-allocated', () async {
-      await closeMonth('2026-09', extra: 50000);
-      await store.allocate('2026-09', 1, 30000);
-      await expectLater(
-          store.saveMonthClose('2026-09', entriesOk: true, balanceOk: true, extra: 20000, openingBalance: 0),
-          throwsA(isA<StateError>()));
-      expect((await db.query('month_closes')).single['extra'], 50000);
-      await store.saveMonthClose('2026-09', entriesOk: true, balanceOk: true, extra: 30000, openingBalance: 0);
-      expect((await db.query('month_closes')).single['extra'], 30000);
-    });
-
-    test('a month with allocations cannot be reopened', () async {
-      await closeMonth('2026-09', extra: 50000);
-      await store.allocate('2026-09', 1, 10000);
-      await expectLater(store.reopenMonth('2026-09'), throwsA(isA<StateError>()));
-      expect((await db.query('month_closes')).single['entries_ok'], 1);
-    });
-
-    test('reopening cannot shrink the pool below existing allocations', () async {
-      await closeMonth('2026-08', extra: 50000);
-      await closeMonth('2026-09', extra: 0);
-      await store.allocate('2026-09', 1, 30000);
-      await expectLater(store.reopenMonth('2026-08'), throwsA(isA<StateError>()));
-      expect((await db.query('month_closes', where: 'month=?', whereArgs: ['2026-08'])).single['entries_ok'], 1);
-      await db.delete('allocations');
-      await store.reopenMonth('2026-08');
-      expect((await db.query('month_closes', where: 'month=?', whereArgs: ['2026-08'])).single['entries_ok'], 0);
-    });
-
-    test('deleting a goal removes its allocations and frees the money', () async {
-      await closeMonth('2026-09', extra: 50000);
-      await db.insert('goals', {'id': 2, 'name': 'Computer', 'target': 500000});
-      await store.allocate('2026-09', 1, 30000);
-      await store.allocate('2026-09', 2, 20000);
-      await store.deleteGoal(1);
-      expect(await db.query('goals'), hasLength(1));
-      final left = await db.query('allocations');
-      expect(left, hasLength(1));
-      expect(left.single['goal_id'], 2);
-      await store.allocate('2026-09', 2, 30000);
-    });
-  });
-
   test('closing with carry-over saves it for next month; re-saving or reopening clears it', () async {
     Future<String?> carry() async => (await db.query('settings', where: 'key=?', whereArgs: [budgetCarryKey('2026-10')])).firstOrNull?['value'] as String?;
     await store.saveMonthClose('2026-09', entriesOk: true, balanceOk: true, extra: 0, openingBalance: 0, carryToNext: {'Groceries': 2000});

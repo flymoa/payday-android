@@ -32,7 +32,7 @@ Map<String, List<RowData>> sample() {
       {'name': 'Groceries', 'group_name': 'Essential'},
       {'name': 'Eating out', 'group_name': 'Flexible'},
     ],
-    'goals': [{'id': 1, 'name': 'Emergency fund', 'target': 2000000}],
+    'reserves': [{'id': 1, 'name': 'Emergency fund', 'target': 2000000, 'funded': 0, 'due': '', 'start_month': m}],
     'bills': [{'id': 1, 'code': 'NET', 'name': 'Internet', 'due': '$m-20', 'amount': 30000, 'category': 'Utilities', 'note': ''}],
     'settings': [],
   };

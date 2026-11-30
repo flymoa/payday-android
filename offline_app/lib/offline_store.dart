@@ -109,31 +109,6 @@ class OfflineStore {
    if(await monthIsClosed(executor,month))throw StateError(closedMonthMessage);
   }
  }
- /// Savings pool as the Savings screen shows it, read inside the caller's transaction.
- /// Old savings goals (and the money allocated to them) become goals with no due
-/// date, stored as reserves. Safe to run again: it only moves what is still there.
- static Future<void> mergeGoalsIntoReserves(DatabaseExecutor d,{DateTime? now})async{
-  final month=monthKey(now??DateTime.now());
-  final goals=await d.query('goals');
-  for(final g in goals){
-   final id=(g['id'] as num).toInt(),target=(g['target'] as num).toInt();
-   final funded=Sqflite.firstIntValue(await d.rawQuery('SELECT COALESCE(SUM(amount),0) FROM allocations WHERE goal_id=?',[id]))??0;
-   await d.insert('reserves',{'name':g['name'],'target':target<funded?funded:target,'funded':funded,'due':'','start_month':month});
-  }
-  await d.delete('allocations');
-  await d.delete('goals');
- }
- static Future<int> _savingsPool(DatabaseExecutor executor)async{
-  final opening=await executor.query('settings',columns:['value'],where:'key=?',whereArgs:['opening_savings']);
-  final net=Sqflite.firstIntValue(await executor.rawQuery(
-   "SELECT COALESCE(SUM(CASE WHEN type='Savings out' THEN amount WHEN type='Savings in' THEN -amount ELSE 0 END),0) FROM transactions"))??0;
-  final extra=Sqflite.firstIntValue(await executor.rawQuery(
-   'SELECT COALESCE(SUM(extra),0) FROM month_closes WHERE entries_ok=1 AND balance_ok=1'))??0;
-  return savingsPool(opening:int.tryParse(opening.firstOrNull?['value']?.toString()??'')??0,
-   transferredOut:net>0?net:0,transferredIn:net<0?-net:0,confirmedExtra:extra);
- }
- static Future<int> _allocatedTotal(DatabaseExecutor executor)async=>
-  Sqflite.firstIntValue(await executor.rawQuery('SELECT COALESCE(SUM(amount),0) FROM allocations'))??0;
  Future<void> saveTransaction({int? id,required String date,required String type,required String category,required int amount,required String description,required String note,required String billId,String? account}) async{
   if(!['Income','Expense','Savings out','Savings in',kridiIn,kridiOut].contains(type) || amount<=0)throw ArgumentError('Invalid entry');
   if(account!=null&&!walletNames.contains(account))throw ArgumentError('Invalid entry');
@@ -410,24 +385,15 @@ class OfflineStore {
     'month':month,'entries_ok':entriesOk?1:0,'balance_ok':balanceOk?1:0,
     'extra':extra,'opening_balance':openingBalance
    }, conflictAlgorithm:ConflictAlgorithm.replace);
-   // Lowering confirmed extra savings must not leave goals over-allocated.
-   if(await _allocatedTotal(txn)>await _savingsPool(txn)){
-    throw StateError('Extra savings cannot be lower than money already allocated to goals.');
-   }
   });
  }
  /// Unlocks a closed month. Its entered values stay available for the next close.
  Future<void> reopenMonth(String month)async{
   await (await db).transaction((txn)async{
    if(!await monthIsClosed(txn,month))return;
-   final allocations=Sqflite.firstIntValue(await txn.rawQuery('SELECT COUNT(*) FROM allocations WHERE month=?',[month]))??0;
-   if(allocations>0)throw StateError('Remove this month\'s allocations before reopening it.');
    await txn.update('month_closes',{'entries_ok':0,'balance_ok':0},where:'month=?',whereArgs:[month]);
    final m=monthFromKey(month);
    await txn.delete('settings',where:'key=?',whereArgs:['budget_carry_${monthKey(DateTime(m.year,m.month+1))}']);
-   if(await _allocatedTotal(txn)>await _savingsPool(txn)){
-    throw StateError('Reopening would leave more allocated than your savings. Remove an allocation first.');
-   }
   });
  }
  Future<List<RecurringRule>> recurringRules()async{
