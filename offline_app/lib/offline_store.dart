@@ -109,6 +109,19 @@ class OfflineStore {
    if(await monthIsClosed(executor,month))throw StateError(closedMonthMessage);
   }
  }
+ /// Old savings goals (and the money allocated to them) become goals with no due
+ /// date, stored as reserves. Safe to run again: it only moves what is still there.
+ static Future<void> mergeGoalsIntoReserves(DatabaseExecutor d,{DateTime? now})async{
+  final month=monthKey(now??DateTime.now());
+  final goals=await d.query('goals');
+  for(final g in goals){
+   final id=(g['id'] as num).toInt(),target=(g['target'] as num).toInt();
+   final funded=Sqflite.firstIntValue(await d.rawQuery('SELECT COALESCE(SUM(amount),0) FROM allocations WHERE goal_id=?',[id]))??0;
+   await d.insert('reserves',{'name':g['name'],'target':target<funded?funded:target,'funded':funded,'due':'','start_month':month});
+  }
+  await d.delete('allocations');
+  await d.delete('goals');
+ }
  Future<void> saveTransaction({int? id,required String date,required String type,required String category,required int amount,required String description,required String note,required String billId,String? account}) async{
   if(!['Income','Expense','Savings out','Savings in',kridiIn,kridiOut].contains(type) || amount<=0)throw ArgumentError('Invalid entry');
   if(account!=null&&!walletNames.contains(account))throw ArgumentError('Invalid entry');
