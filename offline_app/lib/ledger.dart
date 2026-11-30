@@ -76,10 +76,11 @@ class Ledger {
  }
  int monthlyReserves(String month){
   final chosen=monthFromKey(month),preceding=monthKey(DateTime(chosen.year,chosen.month-1));
-  return rows('reserves').where((r)=>_s(r,'start_month').compareTo(month)<=0&&_s(r,'due').substring(0,7).compareTo(month)>=0)
+  final now=DateTime.now();
+  return rows('reserves').where((r)=>_s(r,'start_month').compareTo(month)<=0&&DateTime.tryParse(_s(r,'due'))!=null)
    .fold(0,(n,r)=>n+reserveAdditionalHold(target:_v(r,'target'),fundedBeforeMonth:reserveFundedAt(r,preceding),
     netContributedThisMonth:reserveNetForMonth(month,reserveId:_v(r,'id')),
-    due:DateTime.tryParse(_s(r,'due'))??DateTime.now(),month:chosen));
+    due:DateTime.parse(_s(r,'due')),month:chosen,today:now));
  }
 }
 

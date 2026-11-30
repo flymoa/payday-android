@@ -58,7 +58,26 @@ void main() {
   expect(availableAllocation(pool,40000),100000);
  });
  test('reserves spread target over due months',(){
-  expect(monthlyReserveTopUp(240000,0,DateTime(2027,3),DateTime(2027,1)),80000);
+  expect(monthlyReserveTopUp(240000,0,DateTime(2027,3,31),DateTime(2027,1)),80000);
+ });
+ test('monthly share is rounded up to 10 DH and the last month takes the rest',(){
+  // 2 000 DH over Nov, Dec, Jan (due 1 Feb): 666,67 -> 670 DH.
+  expect(monthlyReserveTopUp(200000,0,DateTime(2027,2,1),DateTime(2026,11)),67000);
+  expect(monthlyReserveTopUp(200000,134000,DateTime(2027,2,1),DateTime(2027,1)),66000);
+  expect(roundUpShare(66667),67000);expect(roundUpShare(67000),67000);expect(roundUpShare(0),0);
+ });
+ test('a due month with less than half left is not a saving month',(){
+  expect(dueMonthCounts(DateTime(2027,2,1)),isFalse);
+  expect(dueMonthCounts(DateTime(2027,2,15)),isTrue);
+  expect(lastSavingMonth(DateTime(2027,2,1)),DateTime(2027,1));
+  expect(lastSavingMonth(DateTime(2027,3,31)),DateTime(2027,3));
+ });
+ test('a date within 30 days never pulls the remainder from this month',(){
+  final today=DateTime(2027,1,22);
+  expect(reserveAdditionalHold(target:300000,fundedBeforeMonth:0,netContributedThisMonth:0,
+   due:DateTime(2027,2,1),month:DateTime(2027,1),today:today),0);
+  expect(reserveAdditionalHold(target:300000,fundedBeforeMonth:0,netContributedThisMonth:0,
+   due:DateTime(2027,2,1),month:DateTime(2027,1)),300000);
  });
  test('reserve deposits reduce spendable money, not expense totals',(){
   expect(reserveBalance(opening:0,deposits:30000,withdrawals:0),30000);
@@ -76,19 +95,19 @@ void main() {
   // Goal 1,200 MAD due in 4 months; deposit 200 MAD this month.
   expect(reserveAdditionalHold(
    target:120000,fundedBeforeMonth:0,netContributedThisMonth:20000,
-   due:DateTime(2027,4),month:DateTime(2027,1)),10000);
+   due:DateTime(2027,4,30),month:DateTime(2027,1)),10000);
   // Deposit plus remaining hold equals 300 MAD, not 500 MAD.
   expect(20000+reserveAdditionalHold(
    target:120000,fundedBeforeMonth:0,netContributedThisMonth:20000,
-   due:DateTime(2027,4),month:DateTime(2027,1)),30000);
+   due:DateTime(2027,4,30),month:DateTime(2027,1)),30000);
  });
  test('reserve next month target recalculates from funded balance',(){
   expect(reserveNextMonthTopUp(
    target:120000,currentlyFunded:30000,
-   due:DateTime(2027,4),selectedMonth:DateTime(2027,1)),30000);
+   due:DateTime(2027,4,30),selectedMonth:DateTime(2027,1)),30000);
   expect(reserveNextMonthTopUp(
    target:120000,currentlyFunded:120000,
-   due:DateTime(2027,4),selectedMonth:DateTime(2027,1)),0);
+   due:DateTime(2027,4,30),selectedMonth:DateTime(2027,1)),0);
   expect(reserveNextMonthTopUp(
    target:120000,currentlyFunded:30000,
    due:DateTime(2027,1),selectedMonth:DateTime(2027,1)),0);

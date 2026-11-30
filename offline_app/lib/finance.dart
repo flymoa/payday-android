@@ -12,10 +12,21 @@ int billOutstanding(int total, int payments) => (total-payments).clamp(0,total);
 int savingsPool({required int opening,required int transferredOut,required int transferredIn,required int confirmedExtra}) => opening+transferredOut-transferredIn+confirmedExtra;
 int availableAllocation(int pool,int allocated) => pool-allocated;
 int remainingBudget(int budget,int spent) => budget-spent;
+/// The due month is only a usable saving month when at least half of it is
+/// left: money wanted on the 1st cannot be set aside during that month.
+bool dueMonthCounts(DateTime due)=>due.day>=15;
+/// Last calendar month in which money can still be set aside for [due].
+DateTime lastSavingMonth(DateTime due)=>dueMonthCounts(due)?DateTime(due.year,due.month):DateTime(due.year,due.month-1);
+/// Rounds a monthly share up to a whole 10 DH (amounts are in centimes) so it is easy to pay.
+int roundUpShare(int centimes)=>centimes<=0?0:((centimes+999)~/1000)*1000;
+/// Suggested monthly share: the rounded amount, with the last month taking the exact remainder.
 int monthlyReserveTopUp(int target,int funded,DateTime due,DateTime start) {
  final remaining=(target-funded).clamp(0,100000000000);
- final months=((due.year-start.year)*12+due.month-start.month+1).clamp(1,1000);
- return (remaining / months).ceil();
+ final last=lastSavingMonth(due);
+ final months=((last.year-start.year)*12+last.month-start.month+1).clamp(1,1000);
+ if(months<=1)return remaining;
+ final share=roundUpShare((remaining/months).ceil());
+ return share>remaining?remaining:share;
 }
 int freeAfterPlan({required int income,required int expenses,required int transferredOut,required int transferredIn,required int unpaidBills,required int savingsGap,required int reserves,required int buffer}) =>
  income-expenses-transferredOut+transferredIn-unpaidBills-savingsGap-reserves-buffer;
@@ -70,8 +81,12 @@ int reserveAdditionalHold({
  required int netContributedThisMonth,
  required DateTime due,
  required DateTime month,
+ DateTime? today,
 }){
- if(DateTime(due.year,due.month).isBefore(DateTime(month.year,month.month)))return 0;
+ if(lastSavingMonth(due).isBefore(DateTime(month.year,month.month)))return 0;
+ // A date that is already very close is only a warning: never pull the
+ // whole remainder out of this month's Safe to spend.
+ if(today!=null&&today.year==month.year&&today.month==month.month&&due.difference(today).inDays<30)return 0;
  final expected=monthlyReserveTopUp(target,fundedBeforeMonth,due,month);
  return (expected-netContributedThisMonth).clamp(0,100000000000);
 }
@@ -84,7 +99,7 @@ int reserveNextMonthTopUp({
  required DateTime selectedMonth,
 }){
  final next=DateTime(selectedMonth.year,selectedMonth.month+1);
- if(DateTime(due.year,due.month).isBefore(next))return 0;
+ if(lastSavingMonth(due).isBefore(next))return 0;
  return monthlyReserveTopUp(target,currentlyFunded,due,next);
 }
 
@@ -274,12 +289,12 @@ DateTime nextBillDue(DateTime due){
 /// Guidance is a suggestion only: actual deposits must still be recorded.
 int reserveThisMonthRemaining({required int target,required int fundedBeforeMonth,
  required int netContributedThisMonth,required DateTime due,
- required DateTime start,required DateTime month}){
+ required DateTime start,required DateTime month,DateTime? today}){
  final key=monthKey(month);
- if(key.compareTo(monthKey(start))<0||key.compareTo(monthKey(due))>0)return 0;
+ if(key.compareTo(monthKey(start))<0||key.compareTo(monthKey(lastSavingMonth(due)))>0)return 0;
  final needed=(target-fundedBeforeMonth-netContributedThisMonth).clamp(0,target);
  return reserveAdditionalHold(target:target,fundedBeforeMonth:fundedBeforeMonth,
-  netContributedThisMonth:netContributedThisMonth,due:due,month:month).clamp(0,needed);
+  netContributedThisMonth:netContributedThisMonth,due:due,month:month,today:today).clamp(0,needed);
 }
 
 
