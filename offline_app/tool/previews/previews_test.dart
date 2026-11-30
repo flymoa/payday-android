@@ -49,18 +49,13 @@ Map<String, List<RowData>> sample() {
       {'name': 'Eating out', 'group_name': 'Flexible'},
       {'name': 'Leisure', 'group_name': 'Flexible'},
     ],
-    'goals': [
-      {'id': 1, 'name': 'Emergency fund', 'target': 2000000},
-      {'id': 2, 'name': 'New laptop', 'target': 900000},
-    ],
-    'allocations': [
-      {'id': 1, 'goal_id': 1, 'month': m, 'amount': 60000},
-    ],
     'bills': [
       {'id': 1, 'code': 'NET', 'name': 'Internet', 'due': '$m-20', 'amount': 30000, 'category': 'Utilities', 'note': ''},
     ],
     'reserves': [
       {'id': 1, 'name': 'Eid al-Adha', 'target': 450000, 'funded': 260000, 'due': dayKey(DateTime(now.year + 1, 5, 15)), 'start_month': m},
+      {'id': 2, 'name': 'Emergency fund', 'target': 2000000, 'funded': 60000, 'due': '', 'start_month': m},
+      {'id': 3, 'name': 'New laptop', 'target': 900000, 'funded': 0, 'due': '', 'start_month': m},
     ],
     'reserve_movements': [],
     'month_closes': [],
@@ -111,7 +106,7 @@ void main() {
         await t.tap(find.byKey(const ValueKey('subtab-2-1')));
         await t.pumpAndSettle();
         await shot('6_bills_tab');
-        for (final tab in [(2, 2, '6b_recurring'), (3, 1, '6c_reserves'), (3, 4, '6d_cash_bank'), (3, 2, '6h_kridi'), (3, 3, '6i_daret'), (1, 3, '6e_review'), (1, 1, '6f_calendar'), (1, 2, '6g_reports')]) {
+        for (final tab in [(2, 2, '6b_recurring'), (3, 0, '6c_goals'), (3, 3, '6d_cash_bank'), (3, 1, '6h_kridi'), (3, 2, '6i_daret'), (1, 3, '6e_review'), (1, 1, '6f_calendar'), (1, 2, '6g_reports')]) {
           await t.tap(find.byKey(ValueKey('bottom-${tab.$1}')));
           await t.pumpAndSettle();
           await t.tap(find.byKey(ValueKey('subtab-${tab.$1}-${tab.$2}')));
