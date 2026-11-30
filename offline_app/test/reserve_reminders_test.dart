@@ -50,7 +50,7 @@ void main(){
   expect(p.first.at.month,11);
   expect(plan([reserve()],movements:[movement(3000),movement(100,kind:'withdraw')]).first.at.month,10);
   expect(plan([reserve()],movements:[movement(12000)]),isEmpty);
-  expect(plan([reserve(funded:9000)],movements:[movement(750)]).first.at.month,11);
+  expect(plan([reserve(funded:9000)],movements:[movement(1000)]).first.at.month,11);
  });
  test('dated ledger and target changes recalculate future obligations',(){
   expect(plan([reserve()],movements:[movement(3000,date:'2026-09-20')]).first.at.month,10);
