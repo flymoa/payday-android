@@ -65,6 +65,11 @@ class OfflineStore {
    await d.execute('CREATE TABLE settings(key TEXT PRIMARY KEY, value TEXT NOT NULL)');
    final batch=d.batch();
    for(final c in defaultCategories.entries) { batch.insert('categories',{'name':c.key,'group_name':c.value}); }
+   // The same three starter goals as before, now goals with no due date.
+   final startMonth=monthKey(DateTime.now());
+   for(final g in [('Emergency fund',2000000),('Holiday',1500000),('New computer',1500000)]) {
+    batch.insert('reserves',{'name':g.$1,'target':g.$2,'funded':0,'due':'','start_month':startMonth});
+   }
    for(final entry in {'buffer':'20000','opening_savings':'0','opening_cash':'0','salary_day':'1','currency':'MAD'}.entries){
     batch.insert('settings',{'key':entry.key,'value':entry.value});
    }
