@@ -27,3 +27,4 @@ research_notes/
 
 # Generated design screenshots
 tool/redesign/
+.flutter-plugins-dependencies
