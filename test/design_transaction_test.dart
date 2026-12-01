@@ -5,8 +5,12 @@ import 'package:payday_local/main.dart';
 import 'package:payday_local/offline_store.dart';
 class DesignStore extends OfflineStore{
  Map<String,Object?>? saved;
+ // An expense needs money recorded for its month. Last month gets some too, but only on the 1st, the one day
+ // when "Yesterday" falls in it (an earlier record would keep Home on last month until it is closed).
  @override Future<Map<String,List<RowData>>> snapshot()async=>{
   'categories':[{'name':'Groceries','group_name':'Essential'},{'name':'Housing','group_name':'Essential'}],
+  'transactions':[for(final m in [DateTime.now(),if(DateTime.now().day==1)DateTime(DateTime.now().year,DateTime.now().month-1)])
+   {'id':m.month,'date':'${monthKey(m)}-01','type':'Income','category':'Salary','amount':100000000,'description':'','note':'','bill_id':''}],
  };
  @override Future<void> close()async{}
  @override Future<void> saveTransaction({int? id,required String date,required String type,required String category,required int amount,required String description,required String note,required String billId,String? account})async{

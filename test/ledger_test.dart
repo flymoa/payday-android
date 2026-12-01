@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:payday_local/finance.dart';
 import 'package:payday_local/ledger.dart';
 
 void main() {
@@ -76,7 +77,11 @@ void main() {
   test('savings pool counts only fully confirmed month closes', () {
     expect(l.totalPool(), 50000 + 100000 - 20000 + 7000);
     expect(l.allocated(), 5000);
-    expect(l.buffer(), 20000);
+  });
+  test('no buffer unless one is stored: a missing row means 0, a stored value is kept', () {
+    expect(l.buffer(), 0);
+    expect(defaultBufferCents, 0);
+    expect(Ledger({'settings': [{'key': 'buffer', 'value': '20000'}]}).buffer(), 20000, reason: 'existing databases keep their buffer');
   });
   test('reserves: net month movement, history order and remaining hold', () {
     expect(l.reserveNetForMonth('2026-11'), 8000);

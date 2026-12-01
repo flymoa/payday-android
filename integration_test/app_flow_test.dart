@@ -25,13 +25,36 @@ Future<void> waitFor(WidgetTester t, Finder finder, {int seconds = 20}) async {
 /// Waits for the app and, on a fresh install, goes through the welcome pages.
 Future<void> openApp(WidgetTester t) async {
   final ready = find.byType(PaydayAddButton), welcome = find.byKey(const ValueKey('welcome-start'));
-  for (var i = 0; i < 300 && ready.evaluate().isEmpty && welcome.evaluate().isEmpty; i++) {
+  // Home can be on screen for a moment before the app has read the database and decided to show the
+  // welcome pages (slow emulators), so once Home shows up, keep watching for the welcome for a few seconds.
+  var readySince = -1;
+  for (var i = 0; i < 400 && welcome.evaluate().isEmpty; i++) {
+    if (ready.evaluate().isNotEmpty) {
+      readySince = readySince < 0 ? i : readySince;
+      if (i - readySince >= 50) break;
+    }
+    await t.pump(const Duration(milliseconds: 100));
+  }
+  // The opening animation swallows taps for its first second and a half; wait for it to finish.
+  final opening = find.byKey(const ValueKey('payday-opening-overlay'));
+  for (var i = 0; i < 100 && opening.evaluate().isNotEmpty; i++) {
     await t.pump(const Duration(milliseconds: 100));
   }
   if (welcome.evaluate().isNotEmpty) {
     await t.tap(welcome);
     await settle(t, seconds: 1);
-    await t.tap(find.byKey(const ValueKey('welcome-finish')));
+    // The guided setup: Next through every step (all optional), then finish.
+    final next = find.byKey(const ValueKey('welcome-next')), finish = find.byKey(const ValueKey('welcome-finish'));
+    final snack = find.byType(SnackBar);
+    for (var i = 0; i < 10 && finish.evaluate().isEmpty; i++) {
+      // A snack bar can sit over the Next button for a few seconds; let it go first.
+      for (var j = 0; j < 80 && snack.evaluate().isNotEmpty; j++) {
+        await t.pump(const Duration(milliseconds: 100));
+      }
+      await t.tap(next);
+      await settle(t, seconds: 1);
+    }
+    await t.tap(finish);
     await settle(t, seconds: 2);
   }
   await waitFor(t, ready);
@@ -70,6 +93,19 @@ void main() {
     app.main();
     await openApp(t);
     await settle(t);
+
+    // A fresh install has no money recorded, and an expense bigger than the money recorded is refused
+    // ("Not enough money"). So the person first records the money they have, as an income.
+    await t.tap(find.byType(PaydayAddButton));
+    await settle(t, seconds: 2);
+    await t.tap(find.widgetWithText(TextButton, 'Income').first);
+    await settle(t, seconds: 1);
+    await t.enterText(find.widgetWithText(TextField, 'Amount (DH)'), '100');
+    FocusManager.instance.primaryFocus?.unfocus();
+    await settle(t, seconds: 1);
+    await t.tap(find.byKey(const ValueKey('save-transaction')));
+    await settle(t, seconds: 3);
+    expect(find.byKey(const ValueKey('save-transaction')), findsNothing, reason: 'the income form closed after saving');
 
     await t.tap(find.byType(PaydayAddButton));
     await settle(t, seconds: 2);

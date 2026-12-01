@@ -8,6 +8,8 @@ import 'package:sqflite/sqflite.dart';
 import 'package:path/path.dart' as path;
 import 'package:sqflite_sqlcipher/sqflite.dart' as cipher;
 import 'db_encryption.dart';
+import 'first_run_setup.dart';
+import 'pay_cycle.dart';
 
 const defaultCategories = <String,String>{
  'Housing':'Essential','Utilities':'Essential','Groceries':'Essential',
@@ -20,6 +22,9 @@ const localTables = ['transactions','budgets','categories','goals','allocations'
 
 class OfflineStore {
  OfflineStore({Database? database}):_database=database;
+ /// Settings a brand-new database starts with. The cash buffer is 0: one only exists once the person types it.
+ /// Existing databases are never migrated; they keep whatever buffer they stored.
+ static const freshInstallSettings={'buffer':'$defaultBufferCents','opening_savings':'0','opening_cash':'0','salary_day':'1','currency':'MAD'};
  Database? _database;
  static Future<void> createReserveMovements(DatabaseExecutor d) async {
   await d.execute("CREATE TABLE reserve_movements("
@@ -68,10 +73,10 @@ class OfflineStore {
    for(final c in defaultCategories.entries) { batch.insert('categories',{'name':c.key,'group_name':c.value}); }
    // The same three starter goals as before, now goals with no due date.
    final startMonth=monthKey(DateTime.now());
-   for(final g in [('Emergency fund',2000000),('Holiday',1500000),('New computer',1500000)]) {
-    batch.insert('reserves',{'name':g.$1,'target':g.$2,'funded':0,'due':'','start_month':startMonth});
+   for(final g in seededGoals.entries) {
+    batch.insert('reserves',{'name':g.key,'target':g.value,'funded':0,'due':'','start_month':startMonth});
    }
-   for(final entry in {'buffer':'20000','opening_savings':'0','opening_cash':'0','salary_day':'1','currency':'MAD'}.entries){
+   for(final entry in freshInstallSettings.entries){
     batch.insert('settings',{'key':entry.key,'value':entry.value});
    }
    await batch.commit(noResult:true);
@@ -608,11 +613,48 @@ class OfflineStore {
  /// Restarting folds earlier transfers into the new balances, so they are cleared.
  Future<void> saveWalletSetup({required int cash,required int bank})async{
   if(cash<0||bank<0||cash>100000000000||bank>100000000000)throw ArgumentError('Enter a valid amount of zero or more.');
+  await (await db).transaction((txn)=>_putWalletSetup(txn,cash,bank));
+ }
+ Future<void> _putWalletSetup(DatabaseExecutor txn,int cash,int bank)async{
+  final after=Sqflite.firstIntValue(await txn.rawQuery('SELECT COALESCE(MAX(id),0) FROM transactions'))??0;
+  await txn.insert('settings',{'key':walletSetupKey,'value':jsonEncode(WalletSetup(cash:cash,bank:bank,afterId:after,date:dayKey(DateTime.now())).toJson())},
+   conflictAlgorithm:ConflictAlgorithm.replace);
+  await txn.delete('settings',where:'key=?',whereArgs:[walletTransfersKey]);
+ }
+ /// Saves everything the first-run wizard collected in ONE transaction, then marks
+ /// the setup done. Anything the person skipped is simply not written.
+ Future<void> applyFirstRunSetup(FirstRunSetup setup,{DateTime? now})async{
+  final today=now??DateTime.now(),month=monthKey(today);
+  final problem=setup.check(today:today);
+  if(problem!=null)throw ArgumentError(problem);
   await (await db).transaction((txn)async{
-   final after=Sqflite.firstIntValue(await txn.rawQuery('SELECT COALESCE(MAX(id),0) FROM transactions'))??0;
-   await txn.insert('settings',{'key':walletSetupKey,'value':jsonEncode(WalletSetup(cash:cash,bank:bank,afterId:after,date:dayKey(DateTime.now())).toJson())},
-    conflictAlgorithm:ConflictAlgorithm.replace);
-   await txn.delete('settings',where:'key=?',whereArgs:[walletTransfersKey]);
+   Future<void> put(String key,String value)=>txn.insert('settings',{'key':key,'value':value},conflictAlgorithm:ConflictAlgorithm.replace);
+   Future<void> budget(String category,int cents)=>txn.insert('budgets',{'month':month,'category':category,'amount':cents},conflictAlgorithm:ConflictAlgorithm.replace);
+   if(setup.income!=null)await budget('Income plan',setup.income!);
+   if(setup.monthlySaving!=null)await budget('Savings goal',setup.monthlySaving!);
+   if(setup.goalName!=null){
+    await txn.insert('reserves',{'name':setup.goalName!.trim(),'target':setup.goalTarget!,'funded':0,'due':'','start_month':month});
+   }
+   final payday=setup.payday;
+   if(payday!=null){await put(PaydayRule.dayKey,payday.encodedDay);await put(PaydayRule.weekendKey,payday.weekend.name);}
+   // Before the wallet setup: it ignores every transaction up to the newest id, because the
+   // typed Cash/Bank balances already include this salary.
+   if(setup.logsSalary){
+    await txn.insert('transactions',{'date':dayKey(setup.salaryDate??today),'type':'Income','category':'Salary','description':'Salary',
+     'amount':setup.income!,'note':'Added during setup','bill_id':''});
+   }
+   if(setup.hasWallets)await _putWalletSetup(txn,setup.cash??0,setup.bank??0);
+   if(setup.hasMoneySettings){
+    if(setup.buffer!=null)await put('buffer','${setup.buffer}');
+    if(setup.openingSavings!=null)await put('opening_savings','${setup.openingSavings}');
+   }
+   for(final bill in setup.bills){
+    var code=bill.code,n=1;
+    while((await txn.query('bills',columns:['id'],where:'code=?',whereArgs:[code])).isNotEmpty){code='${bill.code}${++n}';}
+    await txn.insert('bills',{'code':code,'name':bill.name.trim(),'due':dayKey(bill.dueFrom(today)),'amount':bill.amount,
+     'category':bill.category,'note':'','repeat_monthly':1});
+   }
+   await put('onboarding_done','1');
   });
  }
  Future<void> addWalletTransfer({required String from,required int amount,required String date})async{

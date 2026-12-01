@@ -27,6 +27,8 @@ void main(){
      {'type':'Expense','category':'Old expense','date':'2020-01-01','amount':999999},
     ],
     'budgets':[{'month':m,'category':'Food','amount':10000}],
+    // A typed 200 DH buffer keeps Safe to spend (590) apart from Available (790); no buffer exists by default.
+    'settings':[{'key':'buffer','value':'20000'}],
    };
    await tester.pumpWidget(MaterialApp(theme:ThemeData(brightness:brightness),home:FinanceScreen(initialData:Future.value(fixture))));
    await tester.pumpAndSettle();await tester.tap(find.byKey(const ValueKey('bottom-1')));await tester.pumpAndSettle();

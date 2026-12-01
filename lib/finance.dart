@@ -1,6 +1,8 @@
 /// Money that only moves because of kridi: borrowing adds to what you hold, lending or paying back takes it away.
 /// Neither is income nor spending, so reports leave them out.
 const kridiIn='Kridi in',kridiOut='Kridi out';
+/// Cash buffer a fresh install starts with: none. A buffer only exists once the person types one.
+const defaultBufferCents=0;
 /// Pure finance calculations (amounts are integer centimes to avoid rounding drift).
 String monthKey(DateTime date) => '${date.year.toString().padLeft(4,'0')}-${date.month.toString().padLeft(2,'0')}';
 DateTime monthFromKey(String key) => DateTime(int.parse(key.substring(0,4)), int.parse(key.substring(5,7)));
@@ -246,7 +248,24 @@ class MonthlyBalance {
  int get safe=>freeAfterPlan(income:income+carriedIn,expenses:expenses+reserveNet+kridiNet,
   transferredOut:savingsNet,transferredIn:0,unpaidBills:unpaidBills,
   savingsGap:savingsGap,reserves:reserveHold,buffer:buffer);
+ /// How [safeToSpend] is worked out for this month.
+ SafeSpendMode get safeMode=>income>0&&income>unpaidBills?SafeSpendMode.normal:moneyArrived?SafeSpendMode.onHand:SafeSpendMode.none;
+ /// Money has arrived this month: at least one Income record, or cash carried in from last month.
+ bool get moneyArrived=>income>0||carriedIn>0;
+ /// The one "Safe to spend" figure shown on Home, in the Android widget and in the balance sheet.
+ /// - Income logged this month AND higher than the bills still ahead: the normal figure ([safe]).
+ /// - Otherwise (a smaller income, or only carried-in cash): the money actually on hand ([available]), never
+ ///   below 0, with nothing held back for bills, planned saving, reserves or the buffer. So a small income shows
+ ///   as itself.
+ /// - Nothing arrived yet: exactly 0. Planned income and bills ahead do not count.
+ int get safeToSpend=>switch(safeMode){
+  SafeSpendMode.normal=>safe,
+  SafeSpendMode.onHand=>available<0?0:available,
+  SafeSpendMode.none=>0,
+ };
 }
+
+enum SafeSpendMode{normal,onHand,none}
 
 
 /// Copies missing entries only. Existing entries, including explicit zeroes, win.
