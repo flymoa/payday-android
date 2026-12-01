@@ -76,7 +76,7 @@ extension _HomeScreen on _FinanceState {
      PaydayCategoryIcon(category,size:32),SizedBox(width:PaydaySpace.md-4),
      Expanded(child:Text(title,maxLines:1,overflow:TextOverflow.ellipsis,style:TextStyle(fontWeight:FontWeight.w600,color:ink))),
      SizedBox(width:PaydaySpace.sm),
-     LText('${outgoing?'−':'+'}${plain(val(row,'amount'))}',style:PaydayText.amount.copyWith(fontSize:PaydayType.body,color:outgoing?ink:jade)),
+     Flexible(child:FittedBox(fit:BoxFit.scaleDown,alignment:AlignmentDirectional.centerEnd,child:LText('${outgoing?'−':'+'}${plain(val(row,'amount'))}',style:PaydayText.amount.copyWith(fontSize:PaydayType.body,color:outgoing?ink:jade)))),
     ])))));
   }
   return Column(crossAxisAlignment:CrossAxisAlignment.start,children:[

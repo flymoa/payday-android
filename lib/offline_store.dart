@@ -50,7 +50,7 @@ class OfflineStore {
    // Rollback path: keep using the untouched unencrypted file; retry next launch.
    if(await fileIsPlainSqlite(file))password=null;
   }
-  _database=await cipher.openDatabase(file,password:password,version:5,onCreate:(d,v) async {
+  _database=await cipher.openDatabase(file,password:password,version:5,onConfigure:(d) async=>await d.execute('PRAGMA foreign_keys = ON;'),onCreate:(d,v) async {
    await d.execute('CREATE TABLE transactions(id INTEGER PRIMARY KEY AUTOINCREMENT, date TEXT NOT NULL, type TEXT NOT NULL, category TEXT NOT NULL, description TEXT NOT NULL DEFAULT "", amount INTEGER NOT NULL, note TEXT NOT NULL DEFAULT "", bill_id TEXT NOT NULL DEFAULT "", account TEXT NOT NULL DEFAULT "Cash")');
    await d.execute('CREATE INDEX ix_transactions_date ON transactions(date)');
    await d.execute('CREATE TABLE budgets(month TEXT NOT NULL, category TEXT NOT NULL, amount INTEGER NOT NULL, PRIMARY KEY(month, category))');
@@ -485,7 +485,7 @@ class OfflineStore {
    // Advance every rule to the last month that is due (including skipped closed months).
    final today=monthKey(now);
    for(final r in rules){
-    final todayDay=dayKey(now),thisMonthDate=dayKey(DateTime(now.year,now.month,r.day));
+    final todayDay=dayKey(now),thisMonthDate=dayKey(recurringDate(now.year,now.month,r.day));
     final through=thisMonthDate.compareTo(todayDay)<=0?today:monthKey(DateTime(now.year,now.month-1));
     if(through.compareTo(r.start)>=0&&(r.last==null||through.compareTo(r.last!)>0))lastByRule[r.id]=through;
    }

@@ -224,7 +224,7 @@ extension _MoreScreen on _FinanceState {
     SizedBox(height:12),
    ],
    DropdownButtonFormField<int>(initialValue:day,decoration:InputDecoration(labelText:tr(context,'Day of month')),
-    items:List.generate(28,(i)=>DropdownMenuItem(value:i+1,child:Text('${i+1}'))).toList(),
+    items:List.generate(31,(i)=>DropdownMenuItem(value:i+1,child:Text('${i+1}'))).toList(),
     onChanged:(v){if(v!=null)rebuild(()=>day=v);}),
    SizedBox(height:8),
    if(existing==null)LText('Starts this month. If the day has already passed, this month\'s entry is added now.',style:TextStyle(color:muted,fontSize:PaydayType.caption)),

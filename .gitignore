@@ -21,3 +21,6 @@ __pycache__/
 # Personal notes, never published
 reports/
 research_notes/
+
+# Claude configuration
+.claude/

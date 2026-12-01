@@ -20,6 +20,16 @@ void main() {
     expect(dueRecurringEntries([rule(last: '2026-11')], DateTime(2026, 11, 10), {}), isEmpty);
   });
 
+  test('day 31 is clamped to the last day of each month', () {
+    final r = rule(day: 31, start: '2026-01');
+    expect(r.valid, isTrue);
+    expect(dueRecurringEntries([r], DateTime(2026, 4, 30), {}).map((e) => e.date),
+        ['2026-01-31', '2026-02-28', '2026-03-31', '2026-04-30']);
+    expect(dueRecurringEntries([rule(day: 31, start: '2028-02')], DateTime(2028, 3, 1), {}).map((e) => e.date), ['2028-02-29']);
+    expect(rule(day: 32).valid, isFalse);
+    expect(rule(day: 0).valid, isFalse);
+  });
+
   test('invalid or corrupt rules are ignored', () {
     expect(decodeRules('not json'), isEmpty);
     expect(decodeRules('[{"id":"x","type":"Bad","category":"A","amount":5,"day":3,"start":"2026-01"}]'), isEmpty);
@@ -49,6 +59,15 @@ void main() {
       expect(dates, ['2026-09-05', '2026-11-05']);
       expect((await store.recurringRules()).single.last, '2026-11');
       expect(await store.applyRecurring(DateTime(2026, 12, 5)), 1);
+    });
+
+    test('day 31 rule creates Feb 28 and Apr 30 entries without rolling over', () async {
+      await store.saveRecurringRules([rule(day: 31, start: '2026-01')]);
+      expect(await store.applyRecurring(DateTime(2026, 2, 27)), 1);
+      expect(await store.applyRecurring(DateTime(2026, 2, 28)), 1);
+      expect(await store.applyRecurring(DateTime(2026, 4, 30)), 2);
+      final dates = (await db.query('transactions', orderBy: 'date')).map((r) => r['date']).toList();
+      expect(dates, ['2026-01-31', '2026-02-28', '2026-03-31', '2026-04-30']);
     });
 
     test('a day not yet reached this month waits until it arrives', () async {
