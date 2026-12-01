@@ -325,15 +325,18 @@ void main() {
       await t.pumpAndSettle();
       expect(key('welcome-income'), findsOneWidget);
       await tapKey(t, 'welcome-back');
-      expect(key('welcome-en'), findsOneWidget);
+      expect(key('welcome-MAD'), findsOneWidget);
       await tapKey(t, 'welcome-back');
       expect(key('welcome-start'), findsOneWidget);
     });
 
-    testWidgets('choosing a language switches the wizard to it straight away', (t) async {
+    testWidgets('the language chosen on the welcome page carries into the wizard, which has no language choice', (t) async {
       await t.pumpWidget(Host(language: 'en', onFinish: (_) {}));
-      await tapKey(t, 'welcome-start');
       await tapKey(t, 'welcome-fr');
+      await tapKey(t, 'welcome-start');
+      expect(key('welcome-en'), findsNothing);
+      expect(key('welcome-fr'), findsNothing);
+      expect(key('welcome-ar'), findsNothing);
       expect(find.text('Suivant'), findsOneWidget);
       expect(find.text('Étape 1 sur 7'), findsOneWidget);
       await tapKey(t, 'welcome-EUR');

@@ -222,10 +222,8 @@ class _SetupWizardState extends State<SetupWizard> {
 
   // ---- steps -----------------------------------------------------------------------------
 
-  Widget languageStep() => Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        heading('Your language and currency', 'Pick what feels natural. You can change both later in Settings.'),
-        choice('Language', const [('en', 'English'), ('fr', 'Français'), ('ar', 'العربية')], language,
-            (v) => widget.onPreferences(widget.preferences.copyWith(language: v))),
+  Widget currencyStep() => Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        heading('Your currency', 'Pick the currency you use. You can change it later in Settings.'),
         choice('Currency', [for (final c in paydayCurrencies.keys) (c, c)], currency,
             (v) => widget.onPreferences(widget.preferences.copyWith(currency: v))),
       ]);
@@ -402,7 +400,7 @@ class _SetupWizardState extends State<SetupWizard> {
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     final body = switch (step) {
-      0 => languageStep(),
+      0 => currencyStep(),
       1 => incomeStep(),
       2 => paydayStep(),
       3 => savingStep(),

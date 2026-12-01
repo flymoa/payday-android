@@ -43,20 +43,27 @@ class _WelcomeFlowState extends State<WelcomeFlow> {
     return Scaffold(body: SafeArea(child: Padding(
         padding: const EdgeInsets.fromLTRB(24, 24, 24, 20),
         child: Column(children: [
-          Expanded(child: Center(child: SingleChildScrollView(child: Column(mainAxisSize: MainAxisSize.min, children: [
-            const PaydayMark(size: 96),
+          LanguageSlider(language: widget.preferences.language,
+              onChanged: (v) => widget.onPreferences(widget.preferences.copyWith(language: v))),
+          const SizedBox(height: 12),
+          Expanded(child: SingleChildScrollView(child: Column(children: [
+            const SizedBox(height: 8),
+            const PaydayMark(size: 84),
             const SizedBox(height: 18),
             LText('Payday', style: TextStyle(fontFamily: 'Bricolage', fontSize: 40, fontWeight: FontWeight.w800,
                 color: dark ? PaydayColors.darkPrimary : PaydayColors.emerald)),
             const SizedBox(height: 6),
-            LText(paydaySlogan, textAlign: TextAlign.center, style: TextStyle(fontSize: 18, fontWeight: FontWeight.w600, color: scheme.onSurfaceVariant)),
-            const SizedBox(height: 28),
+            // Two lines are always reserved, so the logo and slogan sit in the same place in every language.
+            ConstrainedBox(constraints: const BoxConstraints(minHeight: 56), child: Align(alignment: Alignment.topCenter,
+                child: LText(paydaySlogan, textAlign: TextAlign.center, style: TextStyle(fontSize: 18, fontWeight: FontWeight.w600, color: scheme.onSurfaceVariant)))),
+            const SizedBox(height: 16),
             PaydayPanel(child: Column(children: [
-              point(Icons.lock_outline, 'Your money stays on this phone. No account.', scheme, dark),
-              point(Icons.pie_chart_outline, 'Give every dirham a job before the month starts.', scheme, dark),
-              point(Icons.beach_access_outlined, 'Put money aside for Eid, Ramadan and the rentrée.', scheme, dark),
+              point(Icons.lock_outline, 'Your data stays on this phone. No account needed.', scheme, dark),
+              point(Icons.pie_chart_outline, 'Plan your month in minutes. No more wondering where it went.', scheme, dark),
+              point(Icons.beach_access_outlined, 'Set money aside for Eid, Ramadan and back-to-school, with no stress.', scheme, dark),
             ])),
-          ])))),
+          ]))),
+          const SizedBox(height: 12),
           SizedBox(width: double.infinity, child: FilledButton(key: const ValueKey('welcome-start'),
               onPressed: () => setState(() => started = true), child: LText('Get started'))),
           const SizedBox(height: 10),
@@ -91,4 +98,63 @@ extension _Welcome on _FinanceState {
           unawaited(runRepeatingBills());
         },
       );
+}
+
+/// Three languages on one lane: tap a name or drag the highlight to slide between them.
+/// Fixed left-to-right order (English, العربية, Français) so it never jumps when the page flips.
+class LanguageSlider extends StatelessWidget {
+  const LanguageSlider({super.key, required this.language, required this.onChanged});
+  final String language;
+  final ValueChanged<String> onChanged;
+  static const options = [('en', 'English'), ('ar', 'العربية'), ('fr', 'Français')];
+  static const _height = 44.0;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final dark = Theme.of(context).brightness == Brightness.dark;
+    final index = options.indexWhere((o) => o.$1 == language).clamp(0, 2);
+    return Directionality(textDirection: TextDirection.ltr, child: Semantics(
+      container: true, label: 'Language',
+      child: LayoutBuilder(builder: (context, box) {
+        final width = (box.maxWidth < 330.0 ? box.maxWidth : 330.0);
+        final slot = width / options.length;
+        void pick(double dx) {
+          final i = (dx / slot).floor().clamp(0, options.length - 1);
+          if (options[i].$1 != language) onChanged(options[i].$1);
+        }
+        return Center(child: GestureDetector(
+          key: const ValueKey('welcome-language-slider'),
+          behavior: HitTestBehavior.opaque,
+          onTapUp: (d) => pick(d.localPosition.dx),
+          onHorizontalDragStart: (d) => pick(d.localPosition.dx),
+          onHorizontalDragUpdate: (d) => pick(d.localPosition.dx),
+          child: Container(
+            width: width, height: _height,
+            decoration: BoxDecoration(
+              color: dark ? PaydayControl.fillDark : PaydayControl.fillLight,
+              borderRadius: BorderRadius.circular(_height / 2)),
+            child: Stack(children: [
+              AnimatedPositioned(
+                duration: const Duration(milliseconds: 220), curve: Curves.easeOutCubic,
+                left: slot * index, top: 4, bottom: 4, width: slot,
+                child: DecoratedBox(decoration: BoxDecoration(
+                  color: scheme.primary, borderRadius: BorderRadius.circular(_height / 2 - 4)))),
+              Row(children: [
+                for (final o in options)
+                  Expanded(child: Semantics(
+                    button: true, selected: o.$1 == language, label: o.$2,
+                    child: ExcludeSemantics(child: Center(child: AnimatedDefaultTextStyle(
+                      key: ValueKey('welcome-${o.$1}'),
+                      duration: const Duration(milliseconds: 220),
+                      style: TextStyle(
+                        fontFamily: o.$1 == 'ar' ? 'PlexArabic' : 'DMSans',
+                        fontWeight: FontWeight.w700, fontSize: PaydayType.small,
+                        color: o.$1 == language ? scheme.onPrimary : scheme.onSurface),
+                      child: Text(o.$2, maxLines: 1, overflow: TextOverflow.ellipsis)))))),
+              ]),
+            ]),
+          )));
+      })));
+  }
 }

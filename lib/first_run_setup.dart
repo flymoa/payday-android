@@ -139,7 +139,7 @@ class FirstRunSetup {
 /// Every fixed message the wizard shows; a test keeps them all translated.
 const setupMessages = <String>[
   'Next', 'Skip', 'Back', 'Step {0} of {1}', 'Get started', 'Start using Payday',
-  'Your language and currency', 'Pick what feels natural. You can change both later in Settings.',
+  'Your currency', 'Pick the currency you use. You can change it later in Settings.',
   'What do you earn each month?', 'Your salary and any regular income. Payday uses it to plan your month.',
   'When does your salary arrive?', 'Your month will run from one payday to the next.',
   'How much do you want to save each month?', 'Payday sets this aside first, so it never mixes with your spending money.',
