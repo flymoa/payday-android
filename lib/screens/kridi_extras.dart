@@ -171,7 +171,9 @@ extension _KridiExtras on _FinanceState {
  /// Saves a kridi change together with its transaction, so the balance moves.
  Future<bool> kridiPayment(List<Kridi> all,Kridi k,int cents,String? account,{bool added=false,String? saved})async{
   final m=kridiMove(k,added:added);
-  if(m!=null&&m.type!=kridiIn&&!await ensureWalletHas(account,cents)){
+  // Paying a shop or bank loan is an expense: it needs recorded money too (checked before the wallet).
+  final short=m!=null&&m.type=='Expense'&&!await ensureMonthHas(cents,DateTime.now(),wallet:account);
+  if(short||(m!=null&&m.type!=kridiIn&&!await ensureWalletHas(account,cents))){
    // Not saved: undo the change the caller made, so trying again does not count it twice.
    if(k.moves.isNotEmpty)k.moves.removeLast();
    if(k.moves.isEmpty)all.remove(k);
@@ -199,6 +201,57 @@ extension _KridiExtras on _FinanceState {
    }
    if(changed){await store.setSetting(kridiKey,encodeKridi(all));if(mounted)refresh();}
   }catch(_){}
+ }
+}
+
+extension _MoneyCheck on _FinanceState {
+ /// Before an expense is saved: it must fit in the money recorded for its month (income and carried-in
+ /// cash, less spending and money moved out). Unpaid bills, the saving plan and the buffer are not held back.
+ /// Returns true when it can be saved. Otherwise explains and offers "Add money": an income form opens on top
+ /// with the missing amount filled in, and the caller's own form stays open so the person can save again.
+ /// [existing] is the record being edited: it is left out of the count, and an edit that does not
+ /// raise a same-month expense is never blocked. A closed month is left to the store's own message.
+ /// [wallet] is the Cash/Bank wallet the expense is paid from (null when wallets are off): the income form
+ /// opens on the same one, so the money added is where the expense will take it from.
+ Future<bool> ensureMonthHas(int cents,DateTime date,{RowData? existing,String? wallet}) async {
+  final key=monthKey(date);
+  final d=await store.snapshot();if(!mounted)return false;
+  final ledger=Ledger(d);
+  if(ledger.isClosed(key))return true;
+  if(existing!=null&&st(existing,'type')=='Expense'&&st(existing,'date').startsWith(key)&&cents<=val(existing,'amount'))return true;
+  final have=ledger.moneyAvailableFor(key,excludingId:existing==null?null:val(existing,'id'));
+  if(have>=cents)return true;
+  final missing=cents-have;
+  final add=await showDialog<bool>(context:context,builder:(c)=>Dialog(key:ValueKey('month-short-dialog'),
+   backgroundColor:Theme.of(context).scaffoldBackgroundColor,shape:RoundedRectangleBorder(borderRadius:BorderRadius.circular(22)),
+   // The message scrolls; the two buttons stay pinned in view even at very large text sizes.
+   child:Padding(padding:EdgeInsets.fromLTRB(20,22,20,8),child:Column(mainAxisSize:MainAxisSize.min,children:[Flexible(child:SingleChildScrollView(child:Column(mainAxisSize:MainAxisSize.min,children:[
+    Container(width:52,height:52,decoration:BoxDecoration(color:saffronTint,borderRadius:BorderRadius.circular(16)),
+     child:Center(child:PaydayAppIcon(Icons.account_balance_wallet_outlined,size:26,color:saffronText))),
+    SizedBox(height:12),
+    LText('Not enough money',textAlign:TextAlign.center,
+     style:TextStyle(fontFamily:'Bricolage',fontSize:19,fontWeight:FontWeight.w800,color:ink)),
+    SizedBox(height:12),
+    LText('This expense is more than the money recorded for {0}. If you have cash or money you have not counted yet, add it now.'
+      .replaceAll('{0}',monthLabel(date)),
+     textAlign:TextAlign.center,style:TextStyle(fontSize:PaydayType.caption,color:ink)),
+    SizedBox(height:12),
+    Container(padding:EdgeInsets.symmetric(horizontal:14,vertical:10),decoration:BoxDecoration(color:softSurface,borderRadius:BorderRadius.circular(14)),
+     child:Column(children:[
+      for(final r in [('Money recorded',money(have)),('This expense',money(cents)),('Missing',money(missing))])
+       Padding(padding:EdgeInsets.symmetric(vertical:3),child:Row(children:[Expanded(child:LText(r.$1,style:TextStyle(fontSize:PaydayType.caption,color:muted))),
+        SizedBox(width:8),
+        // Shrinks rather than overflows at very large text sizes.
+        Flexible(child:FittedBox(fit:BoxFit.scaleDown,alignment:AlignmentDirectional.centerEnd,
+         child:Text(r.$2,style:TextStyle(fontWeight:FontWeight.w700,color:r.$1=='Missing'?saffronText:ink))))])),
+     ])),
+   ]))),
+    SizedBox(height:16),
+    FilledButton(key:ValueKey('month-short-add'),style:FilledButton.styleFrom(minimumSize:Size.fromHeight(46)),onPressed:()=>Navigator.pop(c,true),child:LText('Add money')),
+    TextButton(key:ValueKey('month-short-cancel'),onPressed:()=>Navigator.pop(c,false),child:LText('Cancel')),
+   ]))));
+  if(add==true&&mounted)await transactionForm(null,initialType:'Income',initialAmountCents:missing,initialDate:date,initialWallet:wallet);
+  return false;
  }
 }
 

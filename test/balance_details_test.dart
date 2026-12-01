@@ -15,6 +15,8 @@ void main(){
      {'type':'Expense','date':'$month-02','amount':20000},
      {'type':'Income','date':'2020-01-01','amount':999999},
     ],
+    // A 200 DH cash buffer, typed by the person: a fresh install no longer starts with one.
+    'settings':[{'key':'buffer','value':'20000'}],
    };
    await tester.pumpWidget(MaterialApp(theme:ThemeData(brightness:brightness),
     home:FinanceScreen(initialData:Future.value(fixture))));

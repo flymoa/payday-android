@@ -77,6 +77,19 @@ void main() {
     await openApp(t);
     await settle(t);
 
+    // A fresh install has no money recorded, and an expense bigger than the money recorded is refused
+    // ("Not enough money"). So the person first records the money they have, as an income.
+    await t.tap(find.byType(PaydayAddButton));
+    await settle(t, seconds: 2);
+    await t.tap(find.widgetWithText(TextButton, 'Income').first);
+    await settle(t, seconds: 1);
+    await t.enterText(find.widgetWithText(TextField, 'Amount (DH)'), '100');
+    FocusManager.instance.primaryFocus?.unfocus();
+    await settle(t, seconds: 1);
+    await t.tap(find.byKey(const ValueKey('save-transaction')));
+    await settle(t, seconds: 3);
+    expect(find.byKey(const ValueKey('save-transaction')), findsNothing, reason: 'the income form closed after saving');
+
     await t.tap(find.byType(PaydayAddButton));
     await settle(t, seconds: 2);
     await t.enterText(find.widgetWithText(TextField, 'Amount (DH)'), '12.50');

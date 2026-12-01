@@ -22,6 +22,9 @@ const localTables = ['transactions','budgets','categories','goals','allocations'
 
 class OfflineStore {
  OfflineStore({Database? database}):_database=database;
+ /// Settings a brand-new database starts with. The cash buffer is 0: one only exists once the person types it.
+ /// Existing databases are never migrated; they keep whatever buffer they stored.
+ static const freshInstallSettings={'buffer':'$defaultBufferCents','opening_savings':'0','opening_cash':'0','salary_day':'1','currency':'MAD'};
  Database? _database;
  static Future<void> createReserveMovements(DatabaseExecutor d) async {
   await d.execute("CREATE TABLE reserve_movements("
@@ -73,7 +76,7 @@ class OfflineStore {
    for(final g in seededGoals.entries) {
     batch.insert('reserves',{'name':g.key,'target':g.value,'funded':0,'due':'','start_month':startMonth});
    }
-   for(final entry in {'buffer':'20000','opening_savings':'0','opening_cash':'0','salary_day':'1','currency':'MAD'}.entries){
+   for(final entry in freshInstallSettings.entries){
     batch.insert('settings',{'key':entry.key,'value':entry.value});
    }
    await batch.commit(noResult:true);

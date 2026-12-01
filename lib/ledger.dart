@@ -72,7 +72,30 @@ class Ledger {
    transferredIn:sumType(ts,'Savings in'),confirmedExtra:extra);
  }
  int allocated()=>rows('allocations').fold(0,(n,x)=>n+_v(x,'amount'));
- int buffer()=>int.tryParse(setting('buffer')??'')??20000;
+ int buffer()=>int.tryParse(setting('buffer')??'')??defaultBufferCents;
+
+ /// The balances of one month, from this snapshot. Home, its balance sheet, the Android
+ /// widget and the expense guard all start here, so they cannot disagree.
+ MonthlyBalance monthlyBalance(String month){
+  final ts=monthTransactions(month);
+  final saved=sumType(ts,'Savings out')-sumType(ts,'Savings in');
+  return MonthlyBalance(income:sumType(ts,'Income'),expenses:sumType(ts,'Expense'),
+   savingsNet:saved,reserveNet:reserveNetForMonth(month),unpaidBills:unpaidBills(month),
+   savingsGap:(budgetFor(month,'Savings goal')-saved).clamp(0,1000000000).toInt(),
+   reserveHold:monthlyReserves(month),buffer:buffer(),kridiNet:sumType(ts,kridiOut)-sumType(ts,kridiIn),
+   carriedIn:cashCarriedInto(month));
+ }
+
+ /// The "Safe to spend" of the month Home shows now; the Android widget pushes exactly this figure.
+ int safeToSpendNow(DateTime now)=>monthlyBalance(activeMonth(now)).safeToSpend;
+
+ /// Money on hand in [month] for a new expense: income and carried-in cash, less spending,
+ /// savings, reserve and kridi moves. Unpaid bills, the saving plan and the buffer are not held back.
+ /// [excludingId] leaves one existing record out, so an edit is judged as if it were not there yet.
+ int moneyAvailableFor(String month,{int? excludingId}){
+  if(excludingId==null)return monthlyBalance(month).available;
+  return Ledger({...data,'transactions':[...rows('transactions').where((t)=>_v(t,'id')!=excludingId)]}).monthlyBalance(month).available;
+ }
 
  List<LedgerRow> reserveHistory(int reserveId){
   final out=rows('reserve_movements').where((r)=>_v(r,'reserve_id')==reserveId).toList();

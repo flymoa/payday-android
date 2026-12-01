@@ -4,11 +4,10 @@
 import 'finance.dart';
 import 'pay_cycle.dart';
 
+export 'finance.dart' show defaultBufferCents;
+
 /// The three starter goals a fresh database comes with (name -> target).
 const seededGoals = <String, int>{'Emergency fund': 2000000, 'Holiday': 1500000, 'New computer': 1500000};
-
-/// Safety buffer a fresh database starts with.
-const defaultBufferCents = 20000;
 
 /// True on a phone with nothing of the user's own in it and no earlier welcome.
 /// The untouched starter goals do not count as the user's data.
@@ -96,11 +95,14 @@ class FirstRunSetup {
       income == null && payday == null && monthlySaving == null && goalName == null && !hasWallets && !hasMoneySettings && bills.isEmpty;
 
   /// What is left to spend this month once saving, bills due this month and the
-  /// buffer are set aside. Null until an income is known. Same formula as Home.
+  /// buffer are set aside. Same formula as Home once the salary is logged. Null until the person says
+  /// the salary already arrived: before that Home shows 0, so the summary shows no figure at all.
   int? safeToSpend(DateTime today) {
     final planned = income;
-    if (planned == null) return null;
+    if (planned == null || !logsSalary) return null;
     final thisMonth = bills.where((b) => b.dueFrom(today).month == today.month).fold<int>(0, (n, b) => n + b.amount);
+    // Home only starts counting once the income is higher than the bills still ahead.
+    if (planned <= thisMonth) return null;
     return freeAfterPlan(
         income: planned,
         expenses: 0,

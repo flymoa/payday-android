@@ -85,7 +85,7 @@ extension _MoreScreen on _FinanceState {
    Padding(padding:EdgeInsets.symmetric(horizontal:PaydaySpace.xs),child:Column(children:[
     lineItem('Income received',balance.income),lineItem('Spending',balance.expenses),
     lineItem('Net savings transfers',balance.savingsNet),lineItem('Net reserve transfers',balance.reserveNet),
-    Divider(),lineItem('Available this month',balance.available),lineItem('Safe to spend',balance.safe),
+    Divider(),lineItem('Available this month',balance.available),lineItem('Safe to spend',balance.safeToSpend),
    ])),
    TextButton.icon(onPressed:()=>balanceDetails(balance,true),icon:PaydayAppIcon(Icons.info_outline),label:LText('Explain these balances')),
    LText('Review your records and compare with your actual cash or bank balance. This summary does not verify that every transaction has been entered.',

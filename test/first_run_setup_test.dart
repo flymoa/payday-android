@@ -3,6 +3,7 @@ import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:payday_local/app_preferences.dart';
 import 'package:payday_local/first_run_setup.dart';
+import 'package:payday_local/ledger.dart';
 import 'package:payday_local/main.dart';
 import 'package:payday_local/offline_store.dart';
 import 'package:payday_local/pay_cycle.dart';
@@ -143,14 +144,33 @@ void main() {
       expect(const FirstRunSetup(bills: [SetupBill(code: 'A', name: 'Rent', category: 'Housing', amount: 100, day: 31)]).check(), isNull);
       expect(const FirstRunSetup().isEmpty, isTrue);
     });
-    test('safe to spend uses the Home formula with the bills due this month', () {
-      const plan = FirstRunSetup(income: 1000000, monthlySaving: 200000, buffer: 30000, bills: [
+    test('safe to spend uses the Home formula with the bills due this month once the salary arrived', () {
+      const plan = FirstRunSetup(income: 1000000, salaryReceived: true, monthlySaving: 200000, buffer: 30000, bills: [
         SetupBill(code: 'A', name: 'Rent', category: 'Housing', amount: 300000, day: 20),
         SetupBill(code: 'B', name: 'Phone', category: 'Utilities', amount: 9900, day: 2), // already past: next month
       ]);
       expect(plan.safeToSpend(today), 1000000 - 200000 - 300000 - 30000);
       expect(const FirstRunSetup().safeToSpend(today), isNull);
-      expect(const FirstRunSetup(income: 500000).safeToSpend(today), 500000 - defaultBufferCents);
+      // No buffer typed: nothing is held back for one (the default buffer is 0).
+      expect(const FirstRunSetup(income: 500000, salaryReceived: true).safeToSpend(today), 500000);
+    });
+    test('no figure either when the salary is not higher than the bills due this month: Home keeps showing 0', () {
+      const plan = FirstRunSetup(income: 300000, salaryReceived: true, bills: [
+        SetupBill(code: 'A', name: 'Rent', category: 'Housing', amount: 300000, day: 20),
+      ]);
+      expect(plan.safeToSpend(today), isNull);
+    });
+    test('no figure while the salary has not arrived: Home shows 0 until it does, so the summary shows none', () {
+      const waiting = FirstRunSetup(income: 1000000, monthlySaving: 200000, buffer: 30000);
+      expect(waiting.salaryReceived, isFalse);
+      expect(waiting.safeToSpend(today), isNull);
+      expect(const FirstRunSetup(salaryReceived: true).safeToSpend(today), isNull, reason: 'a salary needs an amount');
+    });
+    test('the default buffer is zero, in the wizard and on a freshly created database', () {
+      expect(defaultBufferCents, 0);
+      // onCreate seeds exactly these settings (existing databases are not migrated).
+      expect(OfflineStore.freshInstallSettings['buffer'], '0');
+      expect(Ledger({'settings': [for (final e in OfflineStore.freshInstallSettings.entries) {'key': e.key, 'value': e.value}]}).buffer(), 0);
     });
     test('bill due dates stay inside short months', () {
       const b = SetupBill(code: 'A', name: 'Rent', category: 'Housing', amount: 100, day: 31);
@@ -345,6 +365,24 @@ void main() {
       await tapKey(t, 'welcome-finish');
       expect(done!.salaryDate, DateTime(2026, 12, 3));
       expect(done!.check(today: today), isNull);
+    });
+
+    testWidgets('the Safe to spend card is hidden unless the salary already arrived, and no buffer is invented', (t) async {
+      FirstRunSetup? done;
+      await t.pumpWidget(Host(language: 'en', onFinish: (s) => done = s));
+      await tapKey(t, 'welcome-start');
+      await next(t);
+      await type(t, 'welcome-income', '10000');
+      await next(t);
+      for (var i = 0; i < 4; i++) {
+        await tapKey(t, 'welcome-skip');
+      }
+      expect(find.text('Monthly income'), findsOneWidget, reason: 'the rest of the summary stays');
+      expect(key('welcome-safe'), findsNothing);
+      expect(find.text('Safe to spend this month'), findsNothing);
+      await tapKey(t, 'welcome-finish');
+      expect(done!.salaryReceived, isFalse);
+      expect(done!.buffer, isNull, reason: 'a buffer is only applied when the person typed one');
     });
 
     testWidgets('skipping every optional step builds an empty plan', (t) async {

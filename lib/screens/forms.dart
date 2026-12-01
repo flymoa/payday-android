@@ -82,7 +82,7 @@ extension _Forms on _FinanceState {
   return allowZero?parseMoneyCents(c.text,allowZero:true):evalAmountCents(c.text);
  }
  void inputError(String message){ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:LText(message)));}
- Future<void> transactionForm(RowData? existing,{RowData? payBill,String? initialType,RowData? copyFrom}) async{
+ Future<void> transactionForm(RowData? existing,{RowData? payBill,String? initialType,RowData? copyFrom,int? initialAmountCents,DateTime? initialDate,String? initialWallet}) async{
   // Kridi money moves are managed from Kridi, so its balance and history stay in step.
   final kridiRow=existing??copyFrom;
   if(kridiRow!=null&&(st(kridiRow,'type')==kridiIn||st(kridiRow,'type')==kridiOut)){openTool(7);return;}
@@ -104,6 +104,8 @@ extension _Forms on _FinanceState {
   final note=TextEditingController(text:existing==null?'':st(existing,'note'));
   final bill=TextEditingController(text:existing==null?(prefill?.billId??''):st(existing,'bill_id'));
   final amt=TextEditingController(text:existing==null?(prefill==null?'':inputNumber(prefill.amountCents)):inputNumber(val(existing,'amount')));
+  // Opened from the "not enough money" dialog: the missing amount, on the expense's own date.
+  if(existing==null&&prefill==null&&initialAmountCents!=null&&initialAmountCents>0)amt.text=inputNumber(initialAmountCents);
   var type=existing==null?(prefill?.type??initialType??'Expense'):st(existing,'type');
   // A new expense starts with no category: a silent default would file a taxi
   // or a phone top-up under Groceries and quietly corrupt the budgets.
@@ -115,15 +117,15 @@ extension _Forms on _FinanceState {
   }
   var cats=categoriesFor(type,editing:existing!=null);
   if(category.isNotEmpty&&!cats.contains(category)){if(prefill!=null){cats=[category,...cats];}else{category=cats.first;}}
-  var date=existing==null?(prefill!=null||copyFrom!=null||month==monthKey(DateTime.now())?DateTime.now():selected):parseDay(st(existing,'date'));
-  var submitting=false;
+  var date=existing==null?(initialDate??(prefill!=null||copyFrom!=null||month==monthKey(DateTime.now())?DateTime.now():selected)):parseDay(st(existing,'date'));
+  var submitting=false,checkingMoney=false;
   var categoryMissing=false;
   List<(String,int)>? splits;var keepAsQuickAdd=false;
   final lastCategory=Ledger(d).setting(lastExpenseCategoryKey)??'';
   var allCategories=false;
   // Wallet choice appears only once Cash & Bank tracking is on.
   final walletSetup=WalletSetup.decode(Ledger(d).setting(walletSetupKey));
-  var wallet=existing!=null?(st(existing,'account')=='Bank'?'Bank':'Cash'):(Ledger(d).setting(walletLastKey)=='Bank'?'Bank':'Cash');
+  var wallet=existing!=null?(st(existing,'account')=='Bank'?'Bank':'Cash'):initialWallet!=null?(initialWallet=='Bank'?'Bank':'Cash'):(Ledger(d).setting(walletLastKey)=='Bank'?'Bank':'Cash');
   // Faster entry: a brand-new entry starts on the amount, and the rarely used
   // fields stay folded away unless they already hold something.
   final fresh=existing==null&&prefill==null&&copyFrom==null;
@@ -275,6 +277,14 @@ extension _Forms on _FinanceState {
     if(cents==null){inputError('Enter a positive amount.');return;}
     // Shown inside the sheet: a snackbar would sit behind the full-height sheet.
     if(category.isEmpty){rebuild(()=>categoryMissing=true);return;}
+    // An expense cannot be bigger than the money recorded for its month. This runs first, so the
+    // person never meets the per-wallet question below for a payment that is not allowed at all.
+    if(type=='Expense'){
+     if(checkingMoney)return;
+     checkingMoney=true;
+     try{if(!await ensureMonthHas(cents,date,existing:existing,wallet:walletSetup==null?null:wallet))return;}
+     finally{checkingMoney=false;}
+    }
     if(walletSetup!=null&&(type=='Expense'||type=='Savings out')){
      final old=existing!=null&&(st(existing,'type')=='Expense'||st(existing,'type')=='Savings out')&&(st(existing,'account').isEmpty?'Cash':st(existing,'account'))==wallet?val(existing,'amount'):0;
      if(!await ensureWalletHas(wallet,cents,replacing:old))return;
@@ -739,7 +749,7 @@ extension _Forms on _FinanceState {
  }
  Future<void> settingsForm(Map<String,List<RowData>> d)async{
   int setting(String key,int fallback)=>int.tryParse(st(list(d,'settings').firstWhere((x)=>st(x,'key')==key,orElse:()=>{}),'value'))??fallback;
-  await openSettingsPage((_)=>MoneySettingsPage(currency:currency,buffer:setting('buffer',20000),openingSavings:setting('opening_savings',0),
+  await openSettingsPage((_)=>MoneySettingsPage(currency:currency,buffer:setting('buffer',defaultBufferCents),openingSavings:setting('opening_savings',0),
    onSave:(buffer,savings)=>execute(()=>store.saveMoneySettings(buffer:buffer,openingSavings:savings))));
  }
 }
