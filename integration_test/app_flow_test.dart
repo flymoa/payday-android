@@ -31,7 +31,13 @@ Future<void> openApp(WidgetTester t) async {
   if (welcome.evaluate().isNotEmpty) {
     await t.tap(welcome);
     await settle(t, seconds: 1);
-    await t.tap(find.byKey(const ValueKey('welcome-finish')));
+    // The guided setup: Next through every step (all optional), then finish.
+    final next = find.byKey(const ValueKey('welcome-next')), finish = find.byKey(const ValueKey('welcome-finish'));
+    for (var i = 0; i < 10 && finish.evaluate().isEmpty; i++) {
+      await t.tap(next);
+      await settle(t, seconds: 1);
+    }
+    await t.tap(finish);
     await settle(t, seconds: 2);
   }
   await waitFor(t, ready);
