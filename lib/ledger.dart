@@ -27,6 +27,18 @@ class Ledger {
    return {for(final e in raw.entries)if(e.value is num&&(e.value as num)>0)'${e.key}':(e.value as num).toInt()};
   }catch(_){return {};}
  }
+ /// Cash left over from the previous month after its close (negative: a deficit).
+ /// Only counts while that month stays closed; reopening deletes it.
+ int cashCarriedInto(String month)=>int.tryParse(setting(cashCarryKey(month))??'')??0;
+ bool isClosed(String month)=>rows('month_closes').any((r)=>_s(r,'month')==month&&_v(r,'entries_ok')==1&&_v(r,'balance_ok')==1);
+ /// The month Home shows. Home stays on last month until it is closed (if it
+ /// has any records), then moves to the phone's month and never goes back.
+ String activeMonth(DateTime now){
+  final current=monthKey(DateTime(now.year,now.month)),previous=monthKey(DateTime(now.year,now.month-1));
+  if(isClosed(previous))return current;
+  final used=rows('transactions').any((t)=>_s(t,'date').startsWith(previous))||rows('budgets').any((b)=>_s(b,'month')==previous);
+  return used?previous:current;
+ }
  int carriedInto(String month,String category)=>notCarried.contains(category)?0:carriedIntoMonth(month)[category]??0;
  /// Unspent amount per budgeted spending category (only positive amounts).
  Map<String,int> unspentBudgets(String month){
@@ -76,11 +88,13 @@ class Ledger {
  }
  int monthlyReserves(String month){
   final chosen=monthFromKey(month),preceding=monthKey(DateTime(chosen.year,chosen.month-1));
-  return rows('reserves').where((r)=>_s(r,'start_month').compareTo(month)<=0&&_s(r,'due').substring(0,7).compareTo(month)>=0)
+  final now=DateTime.now();
+  return rows('reserves').where((r)=>_s(r,'start_month').compareTo(month)<=0&&DateTime.tryParse(_s(r,'due'))!=null)
    .fold(0,(n,r)=>n+reserveAdditionalHold(target:_v(r,'target'),fundedBeforeMonth:reserveFundedAt(r,preceding),
     netContributedThisMonth:reserveNetForMonth(month,reserveId:_v(r,'id')),
-    due:DateTime.tryParse(_s(r,'due'))??DateTime.now(),month:chosen));
+    due:DateTime.parse(_s(r,'due')),month:chosen,today:now));
  }
 }
 
 String budgetCarryKey(String month)=>'budget_carry_$month';
+String cashCarryKey(String month)=>'cash_carry_$month';

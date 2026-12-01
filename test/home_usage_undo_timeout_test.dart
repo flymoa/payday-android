@@ -47,11 +47,21 @@ void main(){
   final expense={'id':3,'date':dayKey(now),'type':'Expense','category':'Groceries','amount':25000};
   for(final example in [(<RowData>[old],0.0),(<RowData>[old,income],0.0),(<RowData>[old,income,expense],.25)]){
    await tester.pumpWidget(MaterialApp(home:FinanceScreen(key:UniqueKey(),
-    initialData:Future.value({'transactions':example.$1}))));
+    // Last month is closed, so Home shows this month.
+    initialData:Future.value({'transactions':example.$1,'month_closes':[{'month':monthKey(previous),'entries_ok':1,'balance_ok':1,'extra':0}]}))));
    await tester.pumpAndSettle();
    expect(tester.widget<TweenAnimationBuilder<double>>(find.byKey(const ValueKey('home-usage-bar'))).tween.end,example.$2);
    expect(tester.takeException(),isNull);
   }
+ });
+ testWidgets('Home stays on last month until it is closed',(tester)async{
+  final now=DateTime.now();
+  final previous=DateTime(now.year,now.month-1,1);
+  final old={'id':1,'date':dayKey(previous),'type':'Expense','category':'Groceries','amount':90000};
+  await tester.pumpWidget(MaterialApp(home:FinanceScreen(key:UniqueKey(),initialData:Future.value({'transactions':[old]}))));
+  await tester.pumpAndSettle();
+  expect(find.byKey(const ValueKey('home-close-banner')),findsOneWidget);
+  expect(tester.takeException(),isNull);
  });
  for(final brightness in Brightness.values){
   testWidgets('Undo disappears automatically after five seconds in ${brightness.name}',(tester)async{

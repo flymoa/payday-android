@@ -280,19 +280,24 @@ class _FinanceState extends State<FinanceScreen> with WidgetsBindingObserver{
  bool reserveSyncErrorShown=false;
  bool reminderSyncErrorShown=false;
  late Future<Map<String,List<RowData>>> data=widget.initialData??store.snapshot();
- DateTime selected=DateTime(DateTime.now().year,DateTime.now().month);
+ DateTime _picked=DateTime(DateTime.now().year,DateTime.now().month);
+ /// Month Home shows: last month until it is closed, then the phone's month.
+ DateTime? homeMonth;
+ /// Home always shows [homeMonth]; the other pages show the month picked with the arrows.
+ DateTime get selected=>page==0&&homeMonth!=null?homeMonth!:_picked;
+ set selected(DateTime v)=>_picked=v;
  int page=0;
  WalletSetup? currentWallets; // read with each data load, for the wallet name on rows
  bool welcome=false; // first open on an empty phone
  /// Small tabs inside Records (1), Budgets (2) and Savings (3); each page remembers its last one.
  final subTab=<int,int>{1:0,2:0,3:0};
- static const subTabLabels=<int,List<String>>{1:['List','Calendar','Reports','Review'],2:['Budgets','Bills','Recurring'],3:['Goals','Reserves','Kridi','Daret','Wallets']};
+ static const subTabLabels=<int,List<String>>{1:['List','Calendar','Reports','Review'],2:['Budgets','Bills','Recurring'],3:['Goals','Kridi','Daret','Wallets']};
  DateTime? calendarDay; // day picked in Records · Calendar
  bool reportYear=false;
  int? reportSlice; // slice tapped in the Reports ring
- /// Opens a tool in the tab it now lives in (0 bills, 1 reserves, 2 year, 4 review, 5 recurring, 6 Cash & Bank).
+ /// Opens a tool in the tab it now lives in (0 bills, 1 goals, 2 year, 4 review, 5 recurring, 6 Cash & Bank).
  void openTool(int tool){
-  const at={0:[2,1],1:[3,1],2:[1,2],4:[1,3],5:[2,2],6:[3,4],7:[3,2],8:[3,3]};
+  const at={0:[2,1],1:[3,0],2:[1,2],4:[1,3],5:[2,2],6:[3,3],7:[3,1],8:[3,2]};
   final t=at[tool]!;
   setState((){page=t[0];subTab[t[0]]=t[1];if(tool==2)reportYear=true;});
  }
@@ -546,12 +551,13 @@ class _FinanceState extends State<FinanceScreen> with WidgetsBindingObserver{
    if(!snap.hasData)return const SizedBox.shrink();
    final d=snap.data!;
    currentWallets=WalletSetup.decode(Ledger(d).setting(walletSetupKey));
+   homeMonth=monthFromKey(Ledger(d).activeMonth(DateTime.now()));
    final tab=subTab[page]??0;
    Widget screen;
    switch(page){
     case 1:screen=[records,calendarView,reportsView,monthlyReview][tab](d);break;
     case 2:screen=[budgets,moreBills,moreRecurring][tab](d);break;
-    case 3:screen=[savings,moreReserves,moreKridi,moreDaret,moreWallets][tab](d);break;
+    case 3:screen=[savings,moreKridi,moreDaret,moreWallets][tab](d);break;
     default:screen=home(d);
    }
    // The month switcher shows where the content depends on the month; on Year it steps by year.

@@ -9,7 +9,7 @@ class RetryGoalStore extends OfflineStore {
   @override
   Future<Map<String, List<RowData>>> snapshot() async => {};
   @override
-  Future<void> saveGoal({int? id, required String name, required int target}) async {
+  Future<void> saveReserve({int? id, required String name, required int target, required int funded, required String due, required String startMonth}) async {
     attempts++;
     if (attempts == 1) throw StateError('Storage temporarily unavailable');
     savedName = name;
@@ -31,20 +31,23 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('goal-new')));
     await tester.pumpAndSettle();
     await tester.enterText(find.widgetWithText(TextField, 'Goal name'), 'Emergency fund');
-    await tester.enterText(find.widgetWithText(TextField, 'Target (DH)'), '5000');
-    final save = find.widgetWithText(FilledButton, 'Save goal');
+    await tester.enterText(find.widgetWithText(TextField, 'Total target (DH)'), '5000');
+    await tester.ensureVisible(find.byKey(const ValueKey('goal-has-date')));
+    await tester.tap(find.byKey(const ValueKey('goal-has-date')));
+    await tester.pumpAndSettle();
+    final save = find.byKey(const ValueKey('goal-save'));
     await tester.ensureVisible(save);
     await tester.tap(save);
     await tester.pumpAndSettle();
     expect(store.attempts, 1);
-    expect(find.text('Add savings goal'), findsOneWidget);
+    expect(save, findsOneWidget);
     expect(find.text('Emergency fund'), findsOneWidget);
     expect(find.text('5000'), findsOneWidget);
     await tester.tap(save);
     await tester.pumpAndSettle();
     expect(store.attempts, 2);
     expect(store.savedName, 'Emergency fund');
-    expect(find.text('Add savings goal'), findsNothing);
+    expect(save, findsNothing);
     expect(tester.takeException(), isNull);
   });
 }

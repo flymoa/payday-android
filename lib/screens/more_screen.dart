@@ -66,7 +66,7 @@ extension _MoreScreen on _FinanceState {
     ]))]),
     SizedBox(height:12),
     SizedBox(width:double.infinity,child:FilledButton.icon(
-     onPressed:ended?()=>monthCloseForm(d):null,icon:PaydayAppIcon(Icons.fact_check_outlined),label:LText(closed?'Review close checks':'Continue to close checks'))),
+     onPressed:ended?()=>monthCloseForm(d):null,icon:PaydayAppIcon(Icons.fact_check_outlined),label:LText(closed?'View month close':'Continue to close checks'))),
    ])),
    header('Check before closing'),
    groupedRows([
@@ -275,24 +275,32 @@ extension _MoreScreen on _FinanceState {
    listAction('Add a bill',Icons.add,()=>billForm(null),key:ValueKey('bills-add')),
   ]);
  }
- /// Everything about one reserve: progress, this month's guidance and its actions.
- ({int held,int needed,int goal,int remainingThisMonth,String guidance,bool overdue,bool active,int next,int contributed}) reserveState(Map<String,List<RowData>> d,RowData r){
+ /// Everything about one goal: progress, this month's guidance and its actions.
+ /// A goal without a due date is flexible: no monthly amount, no effect on Safe to spend.
+ ({int held,int needed,int goal,int remainingThisMonth,String guidance,bool overdue,bool active,int next,int contributed,bool dated,bool locked}) reserveState(Map<String,List<RowData>> d,RowData r){
   final now=DateTime.now(),todayMonth=monthKey(now);
   final held=reserveFundedAt(d,r,todayMonth);
   final goal=val(r,'target');
   final needed=(goal-held).clamp(0,goal).toInt();
   final contributed=reserveNetForMonth(d,todayMonth,reserveId:val(r,'id'));
+  final dated=st(r,'due').isNotEmpty;
+  if(!dated){
+   return (held:held,needed:needed,goal:goal,remainingThisMonth:0,guidance:needed==0?'Target fully funded':'No due date · add money whenever you can',
+    overdue:false,active:true,next:0,contributed:contributed,dated:false,locked:false);
+  }
   final next=reserveNextMonthTopUp(target:goal,currentlyFunded:held,due:parseDay(st(r,'due')),selectedMonth:now);
   final due=parseDay(st(r,'due')),start=monthFromKey(st(r,'start_month'));
   final before=reserveFundedAt(d,r,monthKey(DateTime(now.year,now.month-1)));
   final remainingThisMonth=reserveThisMonthRemaining(target:goal,fundedBeforeMonth:before,
-   netContributedThisMonth:contributed,due:due,start:start,month:now);
+   netContributedThisMonth:contributed,due:due,start:start,month:now,today:now);
   final active=todayMonth.compareTo(monthKey(start))>=0;
-  final overdue=todayMonth.compareTo(monthKey(due))>0;
+  final overdue=DateTime(now.year,now.month,now.day).isAfter(DateTime(due.year,due.month,due.day));
   final guidance=needed==0?'Target fully funded':!active?'Starts ${monthLabel(start)}':
    overdue?'Past due · still needed: ${money(needed)}':
    remainingThisMonth==0?'This month is funded':'Still to set aside this month: ${money(remainingThisMonth)}';
-  return (held:held,needed:needed,goal:goal,remainingThisMonth:remainingThisMonth,guidance:guidance,overdue:overdue,active:active,next:next,contributed:contributed);
+  // This month's share is already in: adding again the same month makes no sense.
+  final locked=active&&!overdue&&needed>0&&remainingThisMonth==0&&contributed>0;
+  return (held:held,needed:needed,goal:goal,remainingThisMonth:remainingThisMonth,guidance:guidance,overdue:overdue,active:active,next:next,contributed:contributed,dated:true,locked:locked);
  }
  Future<void> reserveDetails(Map<String,List<RowData>> d,RowData r)async{
   final s=reserveState(d,r);
@@ -301,10 +309,10 @@ extension _MoreScreen on _FinanceState {
      crossAxisAlignment:CrossAxisAlignment.start,children:[
       Row(children:[Expanded(child:Text(st(r,'name'),
        style:TextStyle(color:ink,fontSize:17,fontWeight:FontWeight.w800))),
-       IconButton(onPressed:(){Navigator.pop(c);reserveForm(r);},tooltip:tr(context,'Edit reserve goal'),
+       IconButton(key:ValueKey('goal-edit'),onPressed:(){Navigator.pop(c);reserveForm(r);},tooltip:tr(context,'Edit goal'),
          icon:PaydayAppIcon(Icons.edit_outlined)),
       ]),
-      LText('Due ${displayDay(context,st(r,'due'))} · ${hijriLabel(parseDay(st(r,'due')))}',style:TextStyle(color:muted,fontSize:PaydayType.caption)),
+      LText(s.dated?'Ready by ${shortDay(st(r,'due'))} · ${hijriLabel(parseDay(st(r,'due')))}':'No due date',style:TextStyle(color:muted,fontSize:PaydayType.caption)),
       SizedBox(height:12),
       LText('Saved',style:TextStyle(color:muted,fontSize:PaydayType.caption)),
       SizedBox(height:4),
@@ -325,16 +333,18 @@ extension _MoreScreen on _FinanceState {
         borderRadius:BorderRadius.circular(PaydayRadius.md)),
        child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
         LText(guidance,style:TextStyle(fontWeight:FontWeight.w700,color:overdue&&needed>0?danger:jade,fontSize:13)),
-        if(active&&!overdue&&needed>0&&next>0)...[
+        if(s.dated&&active&&!overdue&&needed>0&&next>0)...[
          SizedBox(height:4),LText('Next month: ${money(next)} suggested',style:TextStyle(fontSize:PaydayType.caption,color:muted)),
         ],
        ])),
       if(contributed!=0)Padding(padding:EdgeInsets.only(top:8),
        child:LText('Net added this month: ${money(contributed)}',style:TextStyle(fontSize:PaydayType.caption,color:muted))),
       SizedBox(height:16),
-      SizedBox(width:double.infinity,child:FilledButton.icon(
-       onPressed:needed<=0?null:(){Navigator.pop(c);reserveMovementForm(r,'add');},
+      SizedBox(width:double.infinity,child:FilledButton.icon(key:ValueKey('goal-add-money'),
+       onPressed:needed<=0||s.locked?null:(){Navigator.pop(c);reserveMovementForm(r,'add');},
        icon:PaydayAppIcon(Icons.add),label:LText('Add money'))),
+      if(s.locked)Padding(padding:EdgeInsets.only(top:6),
+       child:LText('This month’s share is already in. You can add again next month.',style:TextStyle(fontSize:PaydayType.caption,color:muted))),
       SizedBox(height:4),
       Wrap(alignment:WrapAlignment.spaceBetween,spacing:12,children:[
        TextButton.icon(onPressed:held<=0?null:(){Navigator.pop(c);reserveMovementForm(r,'release');},
@@ -345,32 +355,59 @@ extension _MoreScreen on _FinanceState {
      ]));
  }
  Future<void> reservesHelp()async{
-  await sheet('How reserves work',(c,rebuild)=>Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
-   LText('The monthly amount is a suggestion, not an automatic transfer. Tap Add money when you actually set it aside. Your recorded transfers reduce what is still needed this month.'),
+  await sheet('How goals work',(c,rebuild)=>Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+   LText('A goal with a due date shows what to set aside each month, rounded to a whole 10 DH. It is held back in Safe to spend. A goal with no due date has no monthly amount and does not change Safe to spend. Tap + or Add money when you actually set it aside.'),
    SizedBox(height:10),LText('When paying the expense: Take out the money you use, then record the purchase as an Expense. Taking money out alone does not record spending.'),
   ]));
  }
- Widget moreReserves(Map<String,List<RowData>> d){
+/// The goals list on the Goals tab: one row per goal with a quick-add for this month's share.
+ Widget goalRows(Map<String,List<RowData>> d){
   final reserves=list(d,'reserves');
-  final thisMonth=reserves.fold<int>(0,(n,r)=>n+reserveState(d,r).remainingThisMonth);
-  return Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
-   summaryLine('Put aside this month',money(thisMonth),key:ValueKey('reserves-summary'),
-    trailing:IconButton(key:ValueKey('reserves-help'),tooltip:tr(context,'How reserves work'),onPressed:reservesHelp,
-     icon:PaydayAppIcon(Icons.info_outline,size:20,color:muted))),
-   if(reserves.isEmpty)PaydayPanel(child:LText('Create a reserve for a vacation, annual bill or future purchase. '
-      'Record each deposit to see progress and reduce your spendable cash.'))
-   else groupedRows([for(final r in reserves)Builder(builder:(_){
-    final s=reserveState(d,r);
-    return listRow(key:ValueKey('reserve-${val(r,'id')}'),onTap:()=>reserveDetails(d,r),leading:iconTile(Icons.beach_access_outlined),
-     title:rowTitle(st(r,'name'),raw:true),
-     subtitle:'Ready by ${shortDay(st(r,'due'))} · ${hijriLabel(parseDay(st(r,'due')))}',
-     amount:s.needed==0?null:s.remainingThisMonth>0?money(s.remainingThisMonth):null,
-     status:s.needed==0?'Funded':s.overdue?'Past due':s.remainingThisMonth>0?'this month':'Done this month',
-     statusColor:s.overdue&&s.needed>0?danger:s.needed==0||s.remainingThisMonth==0?jade:null,
-     progress:s.goal==0?0.0:s.held/s.goal);
-   })]),
-   listAction('New reserve',Icons.add,()=>reserveForm(null),key:ValueKey('reserves-add')),
-  ]);
+  if(reserves.isEmpty)return PaydayEmpty(icon:Icons.savings_outlined,message:'No goals yet. Tap New goal to add one.');
+  return groupedRows([for(final r in reserves)Builder(builder:(_){
+   final s=reserveState(d,r);
+   final share=s.remainingThisMonth;
+   final done=s.needed==0;
+   return listRow(key:ValueKey('goal-${val(r,'id')}'),onTap:()=>goalTapped(d,r),leading:iconTile(done?Icons.check_circle_outline:Icons.savings_outlined),
+    title:rowTitle(st(r,'name'),raw:true),
+    subtitle:s.dated?'Ready by ${shortDay(st(r,'due'))} · ${hijriLabel(parseDay(st(r,'due')))}':'No due date',
+    amount:done?null:s.dated&&!s.overdue&&share>0?money(share):null,
+    status:done?'Funded':s.overdue?'Past due':!s.dated?'${s.goal==0?0:(s.held*100/s.goal).clamp(0,100).round()}%':share>0?'this month':'Done this month',
+    statusColor:s.overdue&&s.needed>0?danger:done||(s.dated&&share==0)?jade:null,
+    progress:s.goal==0?0.0:s.held/s.goal,
+    trailing:!done&&s.dated&&!s.overdue&&s.active&&share>0?Padding(padding:EdgeInsetsDirectional.only(start:8),
+     child:FilledButton.tonal(key:ValueKey('goal-quick-${val(r,'id')}'),
+      style:FilledButton.styleFrom(minimumSize:Size(48,40),padding:EdgeInsets.symmetric(horizontal:12)),
+      onPressed:()=>execute(()=>store.recordReserveMovement(reserveId:val(r,'id'),date:dayKey(DateTime.now()),kind:'add',amount:share,note:''),
+       saved:'Added to your goal.'),
+      child:PaydayAppIcon(Icons.add,size:20))):null);
+  })]);
+ }
+ /// A goal whose date has passed asks what to do before anything else.
+ Future<void> goalTapped(Map<String,List<RowData>> d,RowData r)async{
+  final s=reserveState(d,r);
+  if(s.overdue&&s.needed>0){await lateGoalDialog(r);return;}
+  await reserveDetails(d,r);
+ }
+ Future<void> lateGoalDialog(RowData r)async{
+  final due=parseDay(st(r,'due'));
+  final choice=await showDialog<String>(context:context,builder:(dialog)=>AlertDialog(
+   key:ValueKey('goal-late-dialog'),
+   title:LText('The due date has passed'),
+   content:LText('Your money stays saved. Roll the goal over or keep it with no due date.'),
+   actions:[
+    TextButton(onPressed:()=>Navigator.pop(dialog,'close'),child:LText('Close this goal')),
+    TextButton(onPressed:()=>Navigator.pop(dialog,'keep'),child:LText('Keep with no due date')),
+    FilledButton(onPressed:()=>Navigator.pop(dialog,'roll'),child:LText('Roll over to next year')),
+   ]));
+  if(choice==null||!mounted)return;
+  Future<void> save(String newDue)=>store.saveReserve(id:val(r,'id'),name:st(r,'name'),target:val(r,'target'),funded:val(r,'funded'),due:newDue,startMonth:st(r,'start_month'));
+  if(choice=='roll')await execute(()=>save(dayKey(DateTime(due.year+1,due.month,due.day))));
+  if(choice=='keep')await execute(()=>save(''));
+  if(choice=='close'){
+   await confirmDelete('Delete reserve?',()=>store.deleteReserveKeepingMoney(val(r,'id')),
+    message:'Money already saved moves to Savings.',saved:'Goal closed.');
+  }
  }
  Widget yearChart(List<RowData> tx){
   final inc=<int>[],exp=<int>[];
