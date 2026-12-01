@@ -1,5 +1,5 @@
 """Configure local_auth and Android's secure window after flutter create.
-Run from offline_app. Does not read, write, or generate signing keys.
+Run from the repository root. Does not read, write, or generate signing keys.
 """
 from pathlib import Path
 import re

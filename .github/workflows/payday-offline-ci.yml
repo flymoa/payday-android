@@ -4,7 +4,12 @@ on:
     branches: [main, payday-local-offline-v1]
   pull_request:
     paths:
-      - 'offline_app/**'
+      - 'lib/**'
+      - 'test/**'
+      - 'assets/**'
+      - 'tool/**'
+      - 'pubspec.yaml'
+      - 'pubspec.lock'
       - '.github/workflows/payday-offline-ci.yml'
   workflow_dispatch:
 permissions:
@@ -35,10 +40,8 @@ jobs:
           actual=$(sha256sum "$RUNNER_TEMP/payday-release.cer" | cut -d' ' -f1)
           test "$actual" = 65f6c3e364086af883d657bf699fccc3e7edc6b07ebbcf2b5fdff975e6b682cf || { echo "::error::Wrong signing certificate; APK publication blocked."; exit 1; }
       - name: Create isolated Android project
-        working-directory: offline_app
         run: flutter create --platforms android --org ma.payday --project-name payday_local .
       - name: Configure explicit release signing
-        working-directory: offline_app
         run: |
           python3 - <<'PY'
           from pathlib import Path
@@ -55,26 +58,21 @@ jobs:
           p.write_text(text.replace(old, new))
           PY
       - name: Apply approved PAYDAY launcher artwork
-        working-directory: offline_app
         run: python3 tool/apply_brand.py
       - name: Configure device authentication and screen privacy
-        working-directory: offline_app
         run: |
           python3 tool/test_configure_app_lock.py
           python3 tool/configure_app_lock.py
       - name: Configure optional local notifications
-        working-directory: offline_app
         run: |
           python3 tool/test_configure_notifications.py
           python3 tool/configure_notifications.py
       - name: Add optional home-screen widget
-        working-directory: offline_app
         run: |
           (cd tool && python3 test_configure_home_widget.py)
           python3 tool/configure_home_widget.py
           python3 tool/configure_sqlcipher.py
       - name: Rename Android launcher
-        working-directory: offline_app
         run: |
           python3 - <<'PY'
           from pathlib import Path
@@ -83,22 +81,17 @@ jobs:
           p.write_text(text)
           PY
       - name: Install dependencies
-        working-directory: offline_app
         run: flutter pub get
       - name: Static analysis
-        working-directory: offline_app
         run: flutter analyze --no-fatal-infos
       - name: Logic tests
-        working-directory: offline_app
         run: flutter test
       - name: Build standalone release APK
         env:
           PAYDAY_KEYSTORE_PATH: ${{ runner.temp }}/payday-release.p12
           PAYDAY_SIGNING_PASSWORD: ${{ secrets.PAYDAY_SIGNING_BACKUP_PASSWORD }}
-        working-directory: offline_app
         run: flutter build apk --release
       - name: Verify offline APK identity and permissions
-        working-directory: offline_app
         run: |
           set -euo pipefail
           apk=build/app/outputs/flutter-apk/app-release.apk
@@ -135,7 +128,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: payday-local-offline-v1-apk
-          path: offline_app/build/app/outputs/flutter-apk/app-release.apk
+          path: build/app/outputs/flutter-apk/app-release.apk
           retention-days: 5
 
       - name: Publish phone download (rolling pre-release)
@@ -146,7 +139,7 @@ jobs:
         run: |
           set -euo pipefail
           tag=payday-local-latest
-          cp offline_app/build/app/outputs/flutter-apk/app-release.apk "$RUNNER_TEMP/payday-local.apk"
+          cp build/app/outputs/flutter-apk/app-release.apk "$RUNNER_TEMP/payday-local.apk"
           gh release delete "$tag" --cleanup-tag --yes -R "$GITHUB_REPOSITORY" || true
           gh release create "$tag" "$RUNNER_TEMP/payday-local.apk" -R "$GITHUB_REPOSITORY" \
             --target "${{ github.event.pull_request.head.sha || github.sha }}" --prerelease \
@@ -166,7 +159,7 @@ jobs:
             echo "::warning::PAYDAY_RELEASES_TOKEN not set; skipping public release"
             exit 0
           fi
-          version=$(grep -m1 '^version:' offline_app/pubspec.yaml | awk '{print $2}')
+          version=$(grep -m1 '^version:' pubspec.yaml | awk '{print $2}')
           name=${version%%+*}
           tag="v$name"
           repo=flymoa/payday-releases
@@ -174,7 +167,7 @@ jobs:
             echo "Release $tag already public; bump the version in pubspec.yaml to publish a new one."
             exit 0
           fi
-          cp offline_app/build/app/outputs/flutter-apk/app-release.apk "$RUNNER_TEMP/payday-$name.apk"
+          cp build/app/outputs/flutter-apk/app-release.apk "$RUNNER_TEMP/payday-$name.apk"
           (cd "$RUNNER_TEMP" && sha256sum "payday-$name.apk" > "payday-$name.apk.sha256")
           gh release create "$tag" "$RUNNER_TEMP/payday-$name.apk" "$RUNNER_TEMP/payday-$name.apk.sha256" \
             -R "$repo" --latest --title "Payday $name" \
@@ -208,29 +201,23 @@ jobs:
           flutter-version: 3.47.9
           cache: true
       - name: Create isolated Android project
-        working-directory: offline_app
         run: flutter create --platforms android --org ma.payday --project-name payday_local .
       - name: Apply approved PAYDAY launcher artwork
-        working-directory: offline_app
         run: python3 tool/apply_brand.py
       - name: Configure device authentication and screen privacy
-        working-directory: offline_app
         run: |
           python3 tool/test_configure_app_lock.py
           python3 tool/configure_app_lock.py
       - name: Configure optional local notifications
-        working-directory: offline_app
         run: |
           python3 tool/test_configure_notifications.py
           python3 tool/configure_notifications.py
       - name: Add optional home-screen widget
-        working-directory: offline_app
         run: |
           (cd tool && python3 test_configure_home_widget.py)
           python3 tool/configure_home_widget.py
           python3 tool/configure_sqlcipher.py
       - name: Rename Android launcher
-        working-directory: offline_app
         run: |
           python3 - <<'PY'
           from pathlib import Path
@@ -239,10 +226,8 @@ jobs:
           p.write_text(text)
           PY
       - name: Install dependencies
-        working-directory: offline_app
         run: flutter pub get
       - name: Build the debug app before starting the emulator
-        working-directory: offline_app
         run: |
           flutter build apk --debug
           (cd android && ./gradlew --stop) || true
@@ -260,5 +245,4 @@ jobs:
           disable-animations: true
           disk-size: 3000M
           ram-size: 2048M
-          working-directory: offline_app
           script: flutter test integration_test/app_flow_test.dart -d emulator-5554

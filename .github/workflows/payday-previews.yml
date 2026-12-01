@@ -4,8 +4,8 @@ name: Payday — screen previews
 on:
   pull_request:
     paths:
-      - 'offline_app/lib/**'
-      - 'offline_app/tool/previews/**'
+      - 'lib/**'
+      - 'tool/previews/**'
       - '.github/workflows/payday-previews.yml'
   workflow_dispatch:
 permissions:
@@ -22,19 +22,17 @@ jobs:
           flutter-version: 3.47.9
           cache: true
       - name: Install dependencies
-        working-directory: offline_app
         run: flutter pub get
       - name: Render screens
-        working-directory: offline_app
         run: flutter test --update-goldens tool/previews/previews_test.dart
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: payday-screen-previews
-          path: offline_app/tool/previews/shots
+          path: tool/previews/shots
           retention-days: 14
       - name: Print images for review tools (base64)
         if: always()
-        working-directory: offline_app/tool/previews/shots
+        working-directory: tool/previews/shots
         run: |
           for f in *.png; do echo "PREVIEW-BEGIN $f"; base64 -w0 "$f"; echo; echo "PREVIEW-END $f"; done
