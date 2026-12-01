@@ -86,6 +86,7 @@ Future<void> fillEverything(WidgetTester t) async {
   await next(t); // language
   await type(t, 'welcome-income', '10000');
   await tapKey(t, 'welcome-salary-arrived');
+  expect(key('welcome-salary-date'), findsOneWidget);
   await next(t);
   await tapKey(t, 'welcome-payday-25');
   await tapKey(t, 'welcome-weekend-after');
@@ -239,6 +240,33 @@ void main() {
       expect(await db.query('transactions'), isEmpty);
     });
 
+    test('the salary is logged on the chosen day, and on today by default', () async {
+      final db = await openDb();
+      addTearDown(db.close);
+      final store = SetupStore(db);
+      await store.applyFirstRunSetup(FirstRunSetup(income: 900000, salaryReceived: true, salaryDate: DateTime(2026, 12, 2)), now: DateTime(2026, 12, 15));
+      final tx = (await db.query('transactions')).single;
+      expect([tx['date'], tx['type'], tx['category'], tx['description'], tx['amount'], tx['note']],
+          ['2026-12-02', 'Income', 'Salary', 'Salary', 900000, 'Added during setup']);
+      await db.delete('transactions');
+      await store.applyFirstRunSetup(const FirstRunSetup(income: 900000, salaryReceived: true), now: DateTime(2026, 12, 15));
+      expect((await db.query('transactions')).single['date'], '2026-12-15');
+    });
+
+    test('a salary date in the future or in an earlier month is refused and writes nothing', () async {
+      final db = await openDb();
+      addTearDown(db.close);
+      final now = DateTime(2026, 12, 15);
+      expect(FirstRunSetup(income: 1, salaryReceived: true, salaryDate: DateTime(2026, 12, 16)).check(today: now), isNotNull);
+      expect(FirstRunSetup(income: 1, salaryReceived: true, salaryDate: DateTime(2026, 11, 30)).check(today: now), isNotNull);
+      expect(FirstRunSetup(income: 1, salaryReceived: true, salaryDate: DateTime(2026, 12, 1)).check(today: now), isNull);
+      expect(FirstRunSetup(income: 1, salaryReceived: true, salaryDate: DateTime(2026, 12, 15, 18)).check(today: now), isNull);
+      await expectLater(
+          SetupStore(db).applyFirstRunSetup(FirstRunSetup(income: 900000, salaryReceived: true, salaryDate: DateTime(2026, 11, 30)), now: now),
+          throwsArgumentError);
+      expect((await dump(db)).values.expand((r) => r), isEmpty);
+    });
+
     test('the logged salary does not distort the typed Cash and Bank balances', () async {
       final db = await openDb();
       addTearDown(db.close);
@@ -270,7 +298,7 @@ void main() {
       await t.pumpWidget(Host(language: 'en', onFinish: (s) => done = s));
       await fillEverything(t);
       expect(key('welcome-safe'), findsOneWidget);
-      expect(find.textContaining('already received'), findsOneWidget);
+      expect(find.textContaining('received on 10 Dec'), findsOneWidget);
       expect(find.textContaining('7 450,00'), findsWidgets); // 10 000 - 2 000 saving - 250 power bill (due the 12th) - 300 buffer
       await tapKey(t, 'welcome-finish');
       final plan = done!;
@@ -291,6 +319,32 @@ void main() {
       expect((await db.query('bills')).length, 4);
       expect(await setting(db, 'onboarding_done'), '1');
       expect(t.takeException(), isNull);
+    });
+
+    testWidgets('the salary date row appears with the switch, and a picked day reaches the summary and the plan', (t) async {
+      FirstRunSetup? done;
+      await t.pumpWidget(Host(language: 'en', onFinish: (s) => done = s));
+      await tapKey(t, 'welcome-start');
+      await next(t);
+      await type(t, 'welcome-income', '10000');
+      expect(key('welcome-salary-date'), findsNothing);
+      await tapKey(t, 'welcome-salary-arrived');
+      expect(key('welcome-salary-date'), findsOneWidget);
+      expect(find.text('10 Dec'), findsOneWidget);
+      await tapKey(t, 'welcome-salary-date');
+      await t.tap(find.text('3'));
+      await t.pumpAndSettle();
+      await t.tap(find.text('OK'));
+      await t.pumpAndSettle();
+      expect(find.text('3 Dec'), findsOneWidget);
+      await next(t);
+      for (var i = 0; i < 4; i++) {
+        await tapKey(t, 'welcome-skip');
+      }
+      expect(find.textContaining('received on 3 Dec'), findsOneWidget);
+      await tapKey(t, 'welcome-finish');
+      expect(done!.salaryDate, DateTime(2026, 12, 3));
+      expect(done!.check(today: today), isNull);
     });
 
     testWidgets('skipping every optional step builds an empty plan', (t) async {

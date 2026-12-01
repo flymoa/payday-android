@@ -28,6 +28,9 @@ class _SetupWizardState extends State<SetupWizard> {
   var rule = const PaydayRule();
   var salaryArrived = false;
 
+  /// The day the salary arrived; null means today.
+  DateTime? salaryDate;
+
   /// Optional steps the person confirmed with Next. Skipped ones stay out of the plan.
   final confirmed = <int>{};
   final income = TextEditingController();
@@ -89,6 +92,7 @@ class _SetupWizardState extends State<SetupWizard> {
     final plan = FirstRunSetup(
       income: planIncome,
       salaryReceived: planIncome != null && salaryArrived,
+      salaryDate: planIncome != null && salaryArrived ? salaryDate : null,
       payday: steps.contains(2) ? rule : null,
       monthlySaving: steps.contains(3) ? cents(saving) : null,
       goalName: hasGoal && name.isNotEmpty ? name : null,
@@ -112,7 +116,7 @@ class _SetupWizardState extends State<SetupWizard> {
         _ => 'Enter a valid positive amount.',
       };
     }
-    return r.plan.check();
+    return r.plan.check(today: today);
   }
 
   void go(int to) => setState(() {
@@ -143,7 +147,7 @@ class _SetupWizardState extends State<SetupWizard> {
 
   Future<void> finish() async {
     final plan = collect(confirmed).plan;
-    final problem = plan.check();
+    final problem = plan.check(today: today);
     if (problem != null) return setState(() => error = problem);
     setState(() => busy = true);
     try {
@@ -254,9 +258,45 @@ class _SetupWizardState extends State<SetupWizard> {
               value: hasIncome && salaryArrived,
               onChanged: hasIncome ? (v) => setState(() => salaryArrived = v) : null),
         ]),
+        if (hasIncome && salaryArrived) salaryDateRow(),
       ])),
       errorLine(),
     ]);
+  }
+
+  /// Which day this month the salary arrived (today by default, never in the future).
+  Widget salaryDateRow() {
+    final scheme = Theme.of(context).colorScheme;
+    final now = DateTime(today.year, today.month, today.day);
+    final chosen = salaryDate ?? now;
+    return Padding(
+        padding: const EdgeInsets.only(top: PaydaySpace.sm),
+        child: InkWell(
+            key: const ValueKey('welcome-salary-date'),
+            borderRadius: BorderRadius.circular(PaydayRadius.md),
+            onTap: () async {
+              final picked = await showDatePicker(
+                  context: context, initialDate: chosen, firstDate: DateTime(now.year, now.month, 1), lastDate: now);
+              if (picked != null && mounted) {
+                setState(() {
+                  salaryDate = picked;
+                  error = null;
+                });
+              }
+            },
+            child: ConstrainedBox(
+                constraints: const BoxConstraints(minHeight: 48),
+                child: Row(children: [
+                  Expanded(child: LText('Salary arrived on', style: TextStyle(color: scheme.onSurfaceVariant, fontWeight: FontWeight.w600))),
+                  const SizedBox(width: PaydaySpace.sm),
+                  Flexible(
+                      child: Text(localizedShortDay(chosen, language),
+                          key: const ValueKey('welcome-salary-date-value'),
+                          textAlign: TextAlign.end,
+                          style: TextStyle(fontWeight: FontWeight.w700, color: scheme.primary))),
+                  const SizedBox(width: PaydaySpace.xs),
+                  PaydayAppIcon(Icons.calendar_today_outlined, size: 16, color: scheme.primary),
+                ]))));
   }
 
   Widget paydayStep() {
@@ -383,7 +423,11 @@ class _SetupWizardState extends State<SetupWizard> {
     final free = plan.safeToSpend(today);
     final rows = <Widget>[
       if (plan.income != null)
-        row('Monthly income', plan.logsSalary ? '${money(plan.income!)} · ${tx('already received')}' : money(plan.income!)),
+        row(
+            'Monthly income',
+            plan.logsSalary
+                ? '${money(plan.income!)} · ${tx('received on {0}').replaceAll('{0}', localizedShortDay(plan.salaryDate ?? DateTime(today.year, today.month, today.day), language))}'
+                : money(plan.income!)),
       if (p != null) row('Salary day', p.lastDay ? tx('Last day of the month') : tx('Day {0}').replaceAll('{0}', '${p.day}')),
       if (plan.monthlySaving != null)
         row('Monthly saving',

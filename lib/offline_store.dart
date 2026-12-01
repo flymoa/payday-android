@@ -621,9 +621,9 @@ class OfflineStore {
  /// Saves everything the first-run wizard collected in ONE transaction, then marks
  /// the setup done. Anything the person skipped is simply not written.
  Future<void> applyFirstRunSetup(FirstRunSetup setup,{DateTime? now})async{
-  final problem=setup.check();
-  if(problem!=null)throw ArgumentError(problem);
   final today=now??DateTime.now(),month=monthKey(today);
+  final problem=setup.check(today:today);
+  if(problem!=null)throw ArgumentError(problem);
   await (await db).transaction((txn)async{
    Future<void> put(String key,String value)=>txn.insert('settings',{'key':key,'value':value},conflictAlgorithm:ConflictAlgorithm.replace);
    Future<void> budget(String category,int cents)=>txn.insert('budgets',{'month':month,'category':category,'amount':cents},conflictAlgorithm:ConflictAlgorithm.replace);
@@ -637,7 +637,7 @@ class OfflineStore {
    // Before the wallet setup: it ignores every transaction up to the newest id, because the
    // typed Cash/Bank balances already include this salary.
    if(setup.logsSalary){
-    await txn.insert('transactions',{'date':dayKey(today),'type':'Income','category':'Salary','description':'Salary',
+    await txn.insert('transactions',{'date':dayKey(setup.salaryDate??today),'type':'Income','category':'Salary','description':'Salary',
      'amount':setup.income!,'note':'Added during setup','bill_id':''});
    }
    if(setup.hasWallets)await _putWalletSetup(txn,setup.cash??0,setup.bank??0);

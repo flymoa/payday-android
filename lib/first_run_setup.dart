@@ -49,6 +49,7 @@ class FirstRunSetup {
   const FirstRunSetup({
     this.income,
     this.salaryReceived = false,
+    this.salaryDate,
     this.payday,
     this.monthlySaving,
     this.goalName,
@@ -66,6 +67,10 @@ class FirstRunSetup {
   /// The salary already arrived this month: also logs it as one Income transaction,
   /// so Home counts it. Only meaningful with an income.
   final bool salaryReceived;
+
+  /// The day the salary arrived: this month, today at the latest. Null means today.
+  /// Only meaningful with [salaryReceived].
+  final DateTime? salaryDate;
   final PaydayRule? payday;
 
   /// Monthly saving. Becomes the "Savings goal" budget of this month.
@@ -108,11 +113,19 @@ class FirstRunSetup {
   }
 
   /// A message (English, translated by the screen) when the plan cannot be saved, else null.
-  String? check() {
+  String? check({DateTime? today}) {
     const badAmount = 'Enter a valid positive amount.';
     bool bad(int? v) => v != null && !validMoney(v);
     bool badZero(int? v) => v != null && (v < 0 || v > 100000000000);
     if (bad(income)) return badAmount;
+    final arrived = salaryDate;
+    if (salaryReceived && arrived != null) {
+      final now = today ?? DateTime.now();
+      final day = DateTime(arrived.year, arrived.month, arrived.day);
+      if (day.isAfter(DateTime(now.year, now.month, now.day)) || day.year != now.year || day.month != now.month) {
+        return 'Choose a salary date in this month, not in the future.';
+      }
+    }
     final saving = monthlySaving;
     if (saving != null) {
       if (!validMoney(saving)) return badAmount;
@@ -165,5 +178,6 @@ const setupMessages = <String>[
   'Add your monthly income first, or skip this step.', 'Give your goal a name and a target.',
   'Check the amount and due day of each bill.', 'Choose a day between 1 and 31.',
   'Enter a valid positive amount.', 'Enter a valid amount of zero or more.', 'Language', 'Currency',
-  'Welcome to Payday.', 'My salary has already arrived this month', "Payday will add it to this month's income.", 'already received',
+  'Welcome to Payday.', 'My salary has already arrived this month', "Payday will add it to this month's income.", 'Salary arrived on',
+  'received on {0}', 'Choose a salary date in this month, not in the future.',
 ];
