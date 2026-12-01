@@ -75,8 +75,8 @@ extension _Forms on _FinanceState {
    ),
   );
  }
- Widget field(TextEditingController c,String label,{bool number=false,int lines=1})=>Padding(padding:EdgeInsets.only(bottom:12),
-  child:TextField(controller:c,maxLines:lines,keyboardType:number?TextInputType.numberWithOptions(decimal:true):TextInputType.text,
+ Widget field(TextEditingController c,String label,{bool number=false,int lines=1,ValueChanged<String>? onChanged})=>Padding(padding:EdgeInsets.only(bottom:12),
+  child:TextField(controller:c,maxLines:lines,onChanged:onChanged,keyboardType:number?TextInputType.numberWithOptions(decimal:true):TextInputType.text,
    decoration:InputDecoration(labelText:tr(context,label),isDense:true)));
  int? amount(TextEditingController c,{bool allowZero=false}){
   return allowZero?parseMoneyCents(c.text,allowZero:true):evalAmountCents(c.text);
@@ -675,48 +675,66 @@ extension _Forms on _FinanceState {
  }
  Future<void> monthCloseForm(Map<String,List<RowData>> d)async{
   final current=list(d,'month_closes').firstWhere((r)=>st(r,'month')==month,orElse:()=>{});
-  var checked=val(current,'entries_ok')==1,balanced=val(current,'balance_ok')==1;
-  final extra=TextEditingController(text:mad(val(current,'extra')).toStringAsFixed(2));
-  final opening=TextEditingController(text:mad(val(current,'opening_balance')).toStringAsFixed(2));
-  final ts=monthTransactions(d);
-  final inc=sumType(ts,'Income'),spent=sumType(ts,'Expense'),saved=sumType(ts,'Savings out')-sumType(ts,'Savings in');
-  final currentMonth=DateTime(DateTime.now().year,DateTime.now().month);
-  final available=(inc-spent-saved-reserveNetForMonth(d,month)-unpaidBills(d)-monthlyReserves(d)-buffer(d)).clamp(0,100000000000).toInt();
   final closedNow=val(current,'entries_ok')==1&&val(current,'balance_ok')==1;
-  final unspent=Ledger(d).unspentBudgets(month);
-  final unspentTotal=unspent.values.fold<int>(0,(a,b)=>a+b);
   final nextMonth=DateTime(selected.year,selected.month+1);
-  // Previous choice: carried if the next month has a carry-over saved.
-  var leftover=Ledger(d).carriedIntoMonth(monthKey(nextMonth)).isNotEmpty?'carry':'none';
-  await sheet('Close ${monthLabel(selected)}',(c,rebuild)=>Column(children:[
-   LText('Estimated available extra: ${money(available)}\nOnly extra savings beyond recorded transfers should be entered.'),
-   SizedBox(height:8),CheckboxListTile(value:checked,onChanged:(v)=>rebuild(()=>checked=v??false),title:LText('All transactions checked')),
-   CheckboxListTile(value:balanced,onChanged:(v)=>rebuild(()=>balanced=v??false),title:LText('Cash balance checked')),
-   if(unspentTotal>0)...[
+  final l=Ledger(d);
+  // A closed month is read-only: a summary and Reopen, never a second close.
+  if(closedNow){
+   final kept=l.cashCarriedInto(monthKey(nextMonth));
+   await sheet('${localizedMonth(selected,language)} is closed',(c,rebuild)=>Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
+    ListTile(contentPadding:EdgeInsets.zero,leading:PaydayAppIcon(Icons.savings_outlined),title:LText('Saved'),trailing:LText(money(val(current,'extra')))),
+    ListTile(contentPadding:EdgeInsets.zero,leading:PaydayAppIcon(Icons.payments_outlined),title:LText('Kept as cash for ${monthLabel(nextMonth)}'),trailing:LText(money(kept))),
     SizedBox(height:8),
-    LText('Unspent budget this month: ${money(unspentTotal)}',style:TextStyle(fontWeight:FontWeight.w700)),
-    RadioGroup<String>(groupValue:leftover,onChanged:(v){if(v==null)return;rebuild((){
-      leftover=v;
-      if(v=='save')extra.text=inputNumber(unspentTotal<available?unspentTotal:available);
-     });},
-     child:Column(children:[
-      RadioListTile<String>(value:'carry',title:LText('Carry to ${monthLabel(nextMonth)}'),
-       subtitle:LText('Each category gets its unspent amount added to next month\'s budget.')),
-      RadioListTile<String>(value:'save',title:LText('Add to savings'),
-       subtitle:LText('Fills Extra saved below with the unspent amount (up to available cash).')),
-      RadioListTile<String>(value:'none',title:LText('Do nothing')),
-     ])),
-   ],
-   field(opening,'Opening spendable cash (${currencyLabel(currency,language)})',number:true),field(extra,'Extra saved (${currencyLabel(currency,language)})',number:true),
-   FilledButton(onPressed:()async{
+    LText('To change these amounts, reopen the month.',style:TextStyle(color:muted,fontSize:PaydayType.caption)),
+    SizedBox(height:8),
+    OutlinedButton(onPressed:()async{
+     final reopened=await execute(()=>store.reopenMonth(month));if(reopened&&c.mounted)Navigator.pop(c);
+    },child:LText('Reopen month')),
+   ]));
+   return;
+  }
+  var checked=false,balanced=false;
+  // Everything left from the month: unspent budget and unplanned cash alike.
+  final left=balanceFor(d,month).available;
+  final unspentTotal=l.unspentBudgets(month).values.fold<int>(0,(a,b)=>a+b);
+  final extraLeft=left>0?left:0;
+  var choice='all'; // all · part · none
+  final save=TextEditingController(text:inputNumber(extraLeft));
+  final currentMonth=DateTime(DateTime.now().year,DateTime.now().month);
+  int saving(){return choice=='all'?extraLeft:choice=='none'?0:(amount(save,allowZero:true)??-1);}
+  await sheet('Close ${monthLabel(selected)}',(c,rebuild)=>Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+   CheckboxListTile(value:checked,onChanged:(v)=>rebuild(()=>checked=v??false),title:LText('All transactions checked')),
+   CheckboxListTile(value:balanced,onChanged:(v)=>rebuild(()=>balanced=v??false),title:LText('Cash balance checked')),
+   SizedBox(height:8),
+   if(left>0)...[
+    LText('Extra money left: ${money(left)}',style:TextStyle(fontWeight:FontWeight.w800,fontSize:PaydayType.sectionTitle,color:ink)),
+    if(unspentTotal>0)LText('Includes ${money(unspentTotal)} of unspent budget.',style:TextStyle(color:muted,fontSize:PaydayType.caption)),
+    SizedBox(height:4),
+    RadioGroup<String>(groupValue:choice,onChanged:(v){if(v!=null)rebuild(()=>choice=v);},child:Column(children:[
+     RadioListTile<String>(value:'all',title:LText('Save it all')),
+     RadioListTile<String>(value:'part',title:LText('Save part, keep the rest as cash')),
+     RadioListTile<String>(value:'none',title:LText('Keep it all as cash for ${monthLabel(nextMonth)}')),
+    ])),
+    if(choice=='part')field(save,'Amount to save (${currencyLabel(currency,language)})',number:true,onChanged:(_)=>rebuild((){})),
+    Builder(builder:(_){
+     final n=saving();
+     if(n<0||n>extraLeft)return SizedBox.shrink();
+     return Padding(padding:EdgeInsets.symmetric(vertical:8),child:LText('Saved: ${money(n)} · Cash for ${monthLabel(nextMonth)}: ${money(left-n)}',
+      style:TextStyle(color:jade,fontWeight:FontWeight.w700)));
+    }),
+   ] else if(left<0)
+    Padding(padding:EdgeInsets.symmetric(vertical:8),child:LText('This month ended ${money(-left)} short. The gap carries into ${monthLabel(nextMonth)}.',style:TextStyle(color:danger,fontWeight:FontWeight.w700)))
+   else LText('No extra money left this month.'),
+   SizedBox(height:8),
+   SizedBox(width:double.infinity,child:FilledButton(onPressed:()async{
     if(!selected.isBefore(currentMonth))return inputError('Wait until the month ends before closing it.');
-    final n=amount(extra,allowZero:true),o=amount(opening,allowZero:true);
-    if(n==null||o==null||n>available||!checked||!balanced)return inputError('Complete the checks. Extra savings cannot exceed available cash.');
-    final saveSucceeded=await execute(()=>store.saveMonthClose(month,entriesOk:checked,balanceOk:balanced,extra:n,openingBalance:o,carryToNext:leftover=='carry'?unspent:const {}));if(saveSucceeded&&c.mounted)Navigator.pop(c);
-   },child:LText('Confirm month close')),
-   if(closedNow)Padding(padding:EdgeInsets.only(top:8),child:TextButton(onPressed:()async{
-    final reopened=await execute(()=>store.reopenMonth(month));if(reopened&&c.mounted)Navigator.pop(c);
-   },child:LText('Reopen month')))
+    if(!checked||!balanced)return inputError('Tick both checks before closing the month.');
+    final n=saving();
+    if(n<0||n>extraLeft)return inputError('The amount to save must be between 0 and the extra money left.');
+    final ok=await execute(()=>store.saveMonthClose(month,entriesOk:true,balanceOk:true,extra:n,
+     openingBalance:val(current,'opening_balance'),carryToNext:const {},cashCarry:left-n));
+    if(ok&&c.mounted)Navigator.pop(c);
+   },child:LText('Confirm month close'))),
   ]));
  }
  Future<void> settingsForm(Map<String,List<RowData>> d)async{

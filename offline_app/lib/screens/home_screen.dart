@@ -129,6 +129,7 @@ extension _HomeScreen on _FinanceState {
     SizedBox(height:12),
     LText('Based on recorded money for this month, not your bank account balance or planned income.'),
     SizedBox(height:8),
+    if(balance.carriedIn!=0)calculation('Carried from last month',balance.carriedIn),
     calculation('Income received',balance.income),
     calculation('Expenses recorded',-balance.expenses),
     calculation('Net savings transfers',-balance.savingsNet),
@@ -162,14 +163,14 @@ extension _HomeScreen on _FinanceState {
   return MonthlyBalance(income:sumType(ts,'Income'),expenses:sumType(ts,'Expense'),
    savingsNet:saved,reserveNet:l.reserveNetForMonth(key),unpaidBills:l.unpaidBills(key),
    savingsGap:(budgetFor(d,key,'Savings goal')-saved).clamp(0,1000000000).toInt(),
-   reserveHold:l.monthlyReserves(key),buffer:buffer(d),kridiNet:sumType(ts,kridiOut)-sumType(ts,kridiIn));
+   reserveHold:l.monthlyReserves(key),buffer:buffer(d),kridiNet:sumType(ts,kridiOut)-sumType(ts,kridiIn),carriedIn:l.cashCarriedInto(key));
  }
  Future<void> updateHomeWidget()async{
   if(!Platform.isAndroid)return;
   try{
    final d=await store.snapshot();
    final show=Ledger(d).setting(homeWidgetAmountKey)=='1';
-   final safe=balanceFor(d,monthKey(DateTime.now())).safe;
+   final safe=balanceFor(d,Ledger(d).activeMonth(DateTime.now())).safe;
    await pushHomeWidget(homeWidgetText(showAmount:show,appLock:widget.preferences.appLock||Ledger(d).setting('app_lock_enabled')=='1',
     safeToSpend:money(safe),translate:(s)=>translateMessage(s,language)));
   }catch(_){}
@@ -220,8 +221,15 @@ extension _HomeScreen on _FinanceState {
   final liftedNow=overspent?lifted.copyWith(color:PaydayColors.heroOver):lifted;
   final nudge=current&&language!='ar'?darijaNudge(balance.safe,toPayday,balance.usedFraction,language):null;
   return Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
-   // Home shows this month; the switcher appears only after another month was picked elsewhere.
-   if(!current)...[navMonth(),SizedBox(height:PaydaySpace.md)],
+   // Home is locked to one month (no arrows). Last month stays here until it is closed.
+   if(!current)...[Material(key:ValueKey('home-close-banner'),color:PaydayColors.saffron.withValues(alpha:.16),borderRadius:BorderRadius.circular(PaydayRadius.card),
+    child:InkWell(borderRadius:BorderRadius.circular(PaydayRadius.card),onTap:(){final m=selected;setState((){selected=m;});openTool(4);},
+     child:Padding(padding:EdgeInsets.all(PaydaySpace.md),child:Row(children:[
+      PaydayAppIcon(Icons.fact_check_outlined,color:ink),SizedBox(width:PaydaySpace.sm),
+      Expanded(child:LText('${localizedMonth(selected,language)} has ended. Close it to start ${localizedMonth(DateTime(now.year,now.month),language)}.',
+       style:TextStyle(fontWeight:FontWeight.w700,color:ink))),
+      PaydayAppIcon(Icons.chevron_right,color:ink),
+     ])))),SizedBox(height:PaydaySpace.md)],
    // Hero: the one dominant object on Home. Flat royal blue in both themes. Tap for the details.
    Material(key:ValueKey('home-hero'),color:PaydayColors.hero,borderRadius:BorderRadius.circular(PaydayRadius.hero),clipBehavior:Clip.antiAlias,
     child:InkWell(onTap:()=>balanceDetails(balance,true),child:Stack(children:[

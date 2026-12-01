@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'app_preferences.dart';
 import 'finance.dart';
+import 'ledger.dart';
 import 'recurring.dart';
 import 'wallets.dart';
 import 'package:sqflite/sqflite.dart';
@@ -389,7 +390,7 @@ class OfflineStore {
    return moved;
   });
  }
- Future<void> saveMonthClose(String month,{required bool entriesOk,required bool balanceOk,required int extra,required int openingBalance,Map<String,int>? carryToNext}) async {
+ Future<void> saveMonthClose(String month,{required bool entriesOk,required bool balanceOk,required int extra,required int openingBalance,Map<String,int>? carryToNext,int cashCarry=0}) async {
   if(extra<0)throw ArgumentError('Invalid savings');
   if(carryToNext!=null&&carryToNext.values.any((v)=>v<=0||v>100000000000))throw ArgumentError('Invalid carry-over');
   await (await db).transaction((txn)async{
@@ -399,6 +400,10 @@ class OfflineStore {
    if(carryToNext!=null&&carryToNext.isNotEmpty){
     await txn.insert('settings',{'key':next,'value':jsonEncode(carryToNext)});
    }
+   // Cash kept for next month (what was not saved).
+   final cashKey=cashCarryKey(monthKey(DateTime(m.year,m.month+1)));
+   await txn.delete('settings',where:'key=?',whereArgs:[cashKey]);
+   if(cashCarry!=0)await txn.insert('settings',{'key':cashKey,'value':'$cashCarry'});
    await txn.insert('month_closes',{
     'month':month,'entries_ok':entriesOk?1:0,'balance_ok':balanceOk?1:0,
     'extra':extra,'opening_balance':openingBalance
@@ -412,6 +417,7 @@ class OfflineStore {
    await txn.update('month_closes',{'entries_ok':0,'balance_ok':0},where:'month=?',whereArgs:[month]);
    final m=monthFromKey(month);
    await txn.delete('settings',where:'key=?',whereArgs:['budget_carry_${monthKey(DateTime(m.year,m.month+1))}']);
+   await txn.delete('settings',where:'key=?',whereArgs:[cashCarryKey(monthKey(DateTime(m.year,m.month+1)))]);
   });
  }
  Future<List<RecurringRule>> recurringRules()async{
