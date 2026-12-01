@@ -24,3 +24,6 @@ research_notes/
 
 # Claude configuration
 .claude/
+
+# Generated design screenshots
+tool/redesign/

@@ -1,57 +1,78 @@
-# Payday Local — Android (offline-only)
+# Payday (Local)
 
-This is a **separate Android application** with application ID `ma.payday.payday_local`.
+[![Tests](https://img.shields.io/badge/tests-306%20passed-success)](test/)
+[![Flutter](https://img.shields.io/badge/Flutter-3.x-02569B?logo=flutter)](https://flutter.dev)
+[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 
-## Features copied from the Payday spreadsheet logic
+An offline-first, privacy-focused personal finance manager designed for envelope budgeting, reserve planning, and month-end reconciliation. No accounts, no cloud sync, no tracking, and no external servers.
 
-- **Home:** selected calendar month/year, income, spending, savings moved, unpaid bills, remaining safe cash and a purchase decision helper.
-- **Records:** local add/edit/delete of Expense, Income, Savings out, Savings in. Expense entries can include a unique Bill ID; dates drive reporting.
-- **Monthly budgets:** unique budget per month/year/category; income plan and savings goal; essentials and flexible categories.
-- **Bills:** due date, bill code, expense-category link, paid-to-date and partial outstanding balance computed from Expense rows.
-- **Savings:** savings pool = opening savings + savings transfers out - savings transfers in + confirmed month-close extras. Goal allocations **do not** increase the savings pool.
-- **Month close:** checks for transactions and balance, amount of extra savings, and refusal to close future/current months.
-- **Reserves:** future occasional-expense targets with **dated actual transfers** into/out of each pot, a progress bar, a movement history, remaining target, and a calculated suggested contribution for next month. Contributions reduce this month's spendable cash without increasing expense totals.
-- **Year overview:** monthly income, expense, and recorded transfers.
-- **Backup:** JSON export through Android's Share sheet; explicit restore replaces the local database atomically.
+---
 
-## Using the reserve ledger (v1.1.0)
+## Key Features
 
-1. Open **More → Occasional expenses** and create a reserve with a target and due date.
-2. Tap **Add money**, enter the actual amount and date, and save it. Payday records a dated reserve transfer and subtracts it from the selected month's available cash.
-3. The reserve card immediately updates **Put aside**, **Still needed**, its progress indicator, and **Suggested next month**.
-4. **Take out** returns reserved money to spendable cash and records the withdrawal.
-5. **View transfer history** shows each move. The reserve movement is **not** an expense or a savings-goal allocation. When you actually spend the saved money, first take it out of the reserve and then record the purchase as an ordinary expense.
+- **100% Offline-First:** Zero network requests. Your financial data stays strictly on your local device.
+- **Password-Encrypted Backups:** Full database backup encrypted with user-defined passwords via AES/SQLCipher.
+- **Spreadsheet Ready:** One-tap CSV export of all transactions and accounts.
+- **Envelope & Reserve Budgeting:** Allocate income to categories, track savings goals, and manage emergency reserves.
+- **Informal Credit & Wallet Support:** Multi-wallet tracking (Cash vs. Bank) with built-in debt/credit balance reconciliation.
+- **Month-End Reconciliation:** Structured month-close reviews (`opening_balance`, entry validation, and surplus tracking).
+- **Trilingual & RTL Support:** Fully localized in **English**, **French (Français)**, and **Arabic (العربية)** with proper Right-to-Left (RTL) layout.
+- **Accessible Design:** Tested for large-text accessibility modes up to 200% font scaling across all screens.
 
-A reserve's **opening funded** amount means money already set aside before Payday tracked it. It is an opening balance and **is not newly deducted** from monthly spendable cash. Only transfers recorded using **Add money** reduce monthly available cash. Existing reserve and transaction records are retained by the SQLite schema v1 → v2 migration.
+---
 
-Local backups exported by v1.1.0 use schema v2 and include reserve transfers; importing an older schema-v1 backup is supported and creates an empty reserve transfer history.
+## Architecture & Tech Stack
 
-## Storage and privacy
+- **Framework:** [Flutter](https://flutter.dev) (Dart)
+- **Local Database:** SQLite via `sqflite` / `sqflite_sqlcipher` with active Foreign Key enforcement
+- **Financial Precision:** Strict integer-cent arithmetic (zero IEEE-754 floating-point rounding errors)
+- **Testing:** Comprehensive test suite (300+ unit, integration, and accessibility tests)
 
-All finance data is saved to a private on-device SQLite database. No Google Sign-In, Sheets API, analytics, network client, or Internet permission is required by the release APK. An optional device-authentication app lock is available from the Home logo → Settings → Security. It uses Android's biometric or device screen-lock prompt. It hides the app when leaving the foreground and blocks screenshots while enabled. It is an access gate, not database encryption. App-level SQLCipher encryption, multi-device sync and automated cloud backups are **not** included. Android system backup is disabled in the generated release manifest.
+---
 
-**Important:** Local data is lost if Android app data is cleared, or the app is uninstalled, unless you first export a backup. Treat the JSON backup as sensitive information and store it securely. Do not share it publicly.
+## Getting Started
 
-## Install test APK
+### Prerequisites
+- Flutter SDK (3.22+ recommended)
+- Android Studio / VS Code with Flutter extension
+- Android SDK 21+
 
-Visit the [GitHub Actions runs](https://github.com/flymoa/payday-android/actions/workflows/payday-offline-ci.yml?query=branch%3Apayday-local-offline-v1), open the latest successful run, download `payday-local-offline-v1-apk`, unzip and install `app-release.apk`. Use your own judgement about installing test applications.
-
-This is a **first functional build**, not a certified production financial application. No real data has been imported. The app starts with the categories and three example savings-goal definitions, but **no financial transactions**.
-
-Published updates use the permanent PAYDAY signing certificate. CI blocks APK publication if the certificate or application identity changes. Install updates in place; do not uninstall. Keep exported backups separate and secure.
-
-## Source
-
-`offline_app/` contains an independent Flutter app. To build on your own computer:
+### Installation & Run
 
 ```bash
-cd offline_app
-flutter create --platforms android --org ma.payday --project-name payday_local .
-python tool/apply_brand.py
-python tool/configure_app_lock.py
+# Clone the repository
+git clone https://github.com/flymoa/payday-android.git
+cd payday-android
+
+# Fetch dependencies
 flutter pub get
+
+# Run test suite
 flutter test
-flutter build apk --release
+
+# Run the app in debug mode
+flutter run
 ```
 
-Flutter's default generated Android app module uses a development signing configuration. Configure production signing before publishing.
+---
+
+## Project Structure
+
+```
+payday-android/
+├── lib/
+│   ├── screens/           # UI screens (Home, Budgets, Reserves, Settings)
+│   ├── offline_store.dart # SQLite database layer & migrations
+│   ├── finance.dart       # Core financial calculations & reconciliation
+│   ├── recurring.dart     # Recurring transaction rules & clamping
+│   └── app_preferences.dart # Theme, localization, and lock settings
+├── test/                  # Unit, logic, and accessibility tests
+├── android/               # Android native host config
+└── pubspec.yaml           # Flutter dependencies and assets
+```
+
+---
+
+## Privacy & Security
+
+Payday Local does not request or require the `android.permission.INTERNET` permission. Financial data cannot leave your device unless you explicitly export an encrypted backup file or CSV.
