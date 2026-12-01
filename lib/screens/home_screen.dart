@@ -117,7 +117,10 @@ extension _HomeScreen on _FinanceState {
     style:TextStyle(fontSize:PaydayType.caption,fontWeight:page==index?FontWeight.w800:FontWeight.w600))),
   ])));
 
- Future<void> balanceDetails(MonthlyBalance balance,bool showSafe)async{
+ Future<void> balanceDetails(MonthlyBalance balance,bool showSafe,{int planned=0})async{
+  // Waiting for the salary: the planned income is counted so the sheet matches the hero.
+  final extra=balance.waitingForSalary(planned)?planned:0;
+  final safe=balance.safe+extra;
   Widget calculation(String label,int amount,{bool total=false})=>Padding(
    padding:EdgeInsets.symmetric(vertical:10),child:Row(
     crossAxisAlignment:CrossAxisAlignment.start,children:[
@@ -133,17 +136,18 @@ extension _HomeScreen on _FinanceState {
     SizedBox(height:8),
     if(balance.carriedIn!=0)calculation('Carried from last month',balance.carriedIn),
     calculation('Income received',balance.income),
+    if(extra>0)calculation('Planned income, until your salary arrives',extra),
     calculation('Expenses recorded',-balance.expenses),
     calculation('Net savings transfers',-balance.savingsNet),
     calculation('Net reserve transfers',-balance.reserveNet),
-    Divider(),calculation('Available this month',balance.available,total:true),
+    Divider(),calculation('Available this month',balance.available+extra,total:true),
     if(showSafe)...[
      calculation('Unpaid bills, including overdue',-balance.unpaidBills),
      calculation('Savings goal still to fund',-balance.savingsGap),
      calculation('Reserve contributions still to fund',-balance.reserveHold),
      calculation('Cash buffer',-balance.buffer),
-     Divider(),calculation('Safe to spend',balance.safe,total:true),
-     if(balance.safe<0)LText('Your remaining commitments exceed available money by ${money(-balance.safe)}.'),
+     Divider(),calculation('Safe to spend',safe,total:true),
+     if(safe<0)LText('Your remaining commitments exceed available money by ${money(-safe)}.'),
      SizedBox(height:12),
      LText('Paid bill amounts are already in expenses. Only unpaid amounts are held here. Savings and reserve transfers reduce the remaining amounts still to fund.'),
      SizedBox(height:12),
@@ -172,7 +176,8 @@ extension _HomeScreen on _FinanceState {
   try{
    final d=await store.snapshot();
    final show=Ledger(d).setting(homeWidgetAmountKey)=='1';
-   final safe=balanceFor(d,Ledger(d).activeMonth(DateTime.now())).safe;
+   final active=Ledger(d).activeMonth(DateTime.now());
+   final safe=balanceFor(d,active).safeCountingPlan(budgetFor(d,active,'Income plan'));
    await pushHomeWidget(homeWidgetText(showAmount:show,appLock:widget.preferences.appLock||Ledger(d).setting('app_lock_enabled')=='1',
     safeToSpend:money(safe),translate:(s)=>translateMessage(s,language)));
   }catch(_){}
@@ -216,12 +221,16 @@ extension _HomeScreen on _FinanceState {
     child:LText(value,style:PaydayText.amount.copyWith(color:heroInk,fontSize:PaydayType.body))),
   ]));
   // Hero amount: integer at display size, decimals and currency lifted and muted like a price tag.
-  final digits=homeDigits(balance.safe).split(',');
+  // No income logged yet but one is planned: count the plan until the salary arrives.
+  final planned=current?budgetFor(d,month,'Income plan'):0;
+  final waiting=balance.waitingForSalary(planned);
+  final safeNow=balance.safeCountingPlan(planned);
+  final digits=homeDigits(safeNow).split(',');
   final lifted=TextStyle(fontFamily:'Bricolage',fontSize:PaydayType.heroDecimals,fontWeight:FontWeight.w600,color:PaydayColors.heroMuted,letterSpacing:0,fontFeatures:PaydayText.tabular);
-  final overspent=balance.safe<0;
+  final overspent=safeNow<0;
   // Overspent: decimals and currency turn the warning colour too, not only the whole number.
   final liftedNow=overspent?lifted.copyWith(color:PaydayColors.heroOver):lifted;
-  final nudge=current&&language!='ar'?darijaNudge(balance.safe,toPayday,balance.usedFraction,language):null;
+  final nudge=current&&language!='ar'?darijaNudge(safeNow,toPayday,balance.usedFraction,language):null;
   return Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
    // Home is locked to one month (no arrows). Last month stays here until it is closed.
    if(!current)...[Material(key:ValueKey('home-close-banner'),color:PaydayColors.saffron.withValues(alpha:.16),borderRadius:BorderRadius.circular(PaydayRadius.card),
@@ -234,7 +243,7 @@ extension _HomeScreen on _FinanceState {
      ])))),SizedBox(height:PaydaySpace.md)],
    // Hero: the one dominant object on Home. Flat royal blue in both themes. Tap for the details.
    Material(key:ValueKey('home-hero'),color:PaydayColors.hero,borderRadius:BorderRadius.circular(PaydayRadius.hero),clipBehavior:Clip.antiAlias,
-    child:InkWell(onTap:()=>balanceDetails(balance,true),child:Stack(children:[
+    child:InkWell(onTap:()=>balanceDetails(balance,true,planned:planned),child:Stack(children:[
      // Second colour: a soft saffron glow in the top corner.
      PositionedDirectional(top:-70,end:-60,child:IgnorePointer(child:Container(width:200,height:200,decoration:BoxDecoration(shape:BoxShape.circle,
       gradient:RadialGradient(colors:[PaydayColors.saffron.withValues(alpha:.38),PaydayColors.saffron.withValues(alpha:0)]))))),
@@ -257,8 +266,11 @@ extension _HomeScreen on _FinanceState {
       // Overspent: say it in words too, so the minus sign is never the only signal.
       if(overspent)Padding(padding:EdgeInsets.only(top:PaydaySpace.xs),child:Row(key:ValueKey('home-overspent'),children:[
        PaydayAppIcon(Icons.info_outline,size:18,color:PaydayColors.heroOver),SizedBox(width:PaydaySpace.sm),
-       Flexible(child:LText('Over by ${whole(-balance.safe)}',maxLines:1,overflow:TextOverflow.ellipsis,style:TextStyle(color:heroInk,fontWeight:FontWeight.w700))),
-      ])),
+       Flexible(child:LText('Over by ${whole(-safeNow)}',maxLines:1,overflow:TextOverflow.ellipsis,style:TextStyle(color:heroInk,fontWeight:FontWeight.w700))),
+      ]))
+      // Calm note while only the plan counts, so the figure is never mistaken for received money.
+      else if(waiting)Padding(padding:EdgeInsets.only(top:PaydaySpace.xs),child:LText('Counting your planned income until your salary arrives',
+       key:ValueKey('home-waiting-salary'),style:TextStyle(color:PaydayColors.heroMuted,fontSize:PaydayType.caption,fontWeight:FontWeight.w600))),
       SizedBox(height:PaydaySpace.lg),
       // How much of the month's money is already used (warning red once overspent).
       // Grows from empty each time Home is shown; sand fading into saffron.

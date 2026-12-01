@@ -26,6 +26,7 @@ class _SetupWizardState extends State<SetupWizard> {
   var busy = false;
   String? error;
   var rule = const PaydayRule();
+  var salaryArrived = false;
 
   /// Optional steps the person confirmed with Next. Skipped ones stay out of the plan.
   final confirmed = <int>{};
@@ -84,8 +85,10 @@ class _SetupWizardState extends State<SetupWizard> {
     final name = goalName.text.trim();
     final target = steps.contains(3) ? cents(goalTarget) : null;
     final hasGoal = steps.contains(3) && (name.isNotEmpty || target != null);
+    final planIncome = steps.contains(1) ? cents(income) : null;
     final plan = FirstRunSetup(
-      income: steps.contains(1) ? cents(income) : null,
+      income: planIncome,
+      salaryReceived: planIncome != null && salaryArrived,
       payday: steps.contains(2) ? rule : null,
       monthlySaving: steps.contains(3) ? cents(saving) : null,
       goalName: hasGoal && name.isNotEmpty ? name : null,
@@ -228,12 +231,33 @@ class _SetupWizardState extends State<SetupWizard> {
             (v) => widget.onPreferences(widget.preferences.copyWith(currency: v))),
       ]);
 
-  Widget incomeStep() => Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        heading('What do you earn each month?', 'Your salary and any regular income. Payday uses it to plan your month.'),
-        PaydayPanel(
-            child: amountField(income, withCurrency('Income you expect each month ({0})'), key: const ValueKey('welcome-income'))),
-        errorLine(),
-      ]);
+  Widget incomeStep() {
+    // The switch only means something once a valid income is typed.
+    final hasIncome = (parseMoneyCents(income.text.trim()) ?? 0) > 0;
+    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      heading('What do you earn each month?', 'Your salary and any regular income. Payday uses it to plan your month.'),
+      PaydayPanel(
+          child: Column(children: [
+        amountField(income, withCurrency('Income you expect each month ({0})'),
+            key: const ValueKey('welcome-income'), onChanged: (_) => setState(() => error = null)),
+        Row(children: [
+          Expanded(
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            LText('My salary has already arrived this month', style: const TextStyle(fontWeight: FontWeight.w700)),
+            const SizedBox(height: 2),
+            LText("Payday will add it to this month's income.",
+                style: TextStyle(fontSize: PaydayType.caption, color: Theme.of(context).colorScheme.onSurfaceVariant)),
+          ])),
+          const SizedBox(width: PaydaySpace.sm),
+          Switch(
+              key: const ValueKey('welcome-salary-arrived'),
+              value: hasIncome && salaryArrived,
+              onChanged: hasIncome ? (v) => setState(() => salaryArrived = v) : null),
+        ]),
+      ])),
+      errorLine(),
+    ]);
+  }
 
   Widget paydayStep() {
     final scheme = Theme.of(context).colorScheme;
@@ -358,7 +382,8 @@ class _SetupWizardState extends State<SetupWizard> {
     final p = plan.payday;
     final free = plan.safeToSpend(today);
     final rows = <Widget>[
-      if (plan.income != null) row('Monthly income', money(plan.income!)),
+      if (plan.income != null)
+        row('Monthly income', plan.logsSalary ? '${money(plan.income!)} · ${tx('already received')}' : money(plan.income!)),
       if (p != null) row('Salary day', p.lastDay ? tx('Last day of the month') : tx('Day {0}').replaceAll('{0}', '${p.day}')),
       if (plan.monthlySaving != null)
         row('Monthly saving',

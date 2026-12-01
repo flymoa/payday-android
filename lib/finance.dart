@@ -246,6 +246,11 @@ class MonthlyBalance {
  int get safe=>freeAfterPlan(income:income+carriedIn,expenses:expenses+reserveNet+kridiNet,
   transferredOut:savingsNet,transferredIn:0,unpaidBills:unpaidBills,
   savingsGap:savingsGap,reserves:reserveHold,buffer:buffer);
+ /// No income logged yet this month but one is planned: the salary has not arrived.
+ bool waitingForSalary(int plannedIncome)=>income<=0&&plannedIncome>0;
+ /// Safe to spend counting the planned income as if it had arrived (safe is linear in income).
+ /// Once any income is logged this is just [safe].
+ int safeCountingPlan(int plannedIncome)=>waitingForSalary(plannedIncome)?safe+plannedIncome:safe;
 }
 
 

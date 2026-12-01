@@ -634,6 +634,12 @@ class OfflineStore {
    }
    final payday=setup.payday;
    if(payday!=null){await put(PaydayRule.dayKey,payday.encodedDay);await put(PaydayRule.weekendKey,payday.weekend.name);}
+   // Before the wallet setup: it ignores every transaction up to the newest id, because the
+   // typed Cash/Bank balances already include this salary.
+   if(setup.logsSalary){
+    await txn.insert('transactions',{'date':dayKey(today),'type':'Income','category':'Salary','description':'Salary',
+     'amount':setup.income!,'note':'Added during setup','bill_id':''});
+   }
    if(setup.hasWallets)await _putWalletSetup(txn,setup.cash??0,setup.bank??0);
    if(setup.hasMoneySettings){
     if(setup.buffer!=null)await put('buffer','${setup.buffer}');

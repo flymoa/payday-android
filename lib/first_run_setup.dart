@@ -48,6 +48,7 @@ class SetupBill {
 class FirstRunSetup {
   const FirstRunSetup({
     this.income,
+    this.salaryReceived = false,
     this.payday,
     this.monthlySaving,
     this.goalName,
@@ -61,6 +62,10 @@ class FirstRunSetup {
 
   /// Planned monthly income. Becomes the "Income plan" budget of this month.
   final int? income;
+
+  /// The salary already arrived this month: also logs it as one Income transaction,
+  /// so Home counts it. Only meaningful with an income.
+  final bool salaryReceived;
   final PaydayRule? payday;
 
   /// Monthly saving. Becomes the "Savings goal" budget of this month.
@@ -74,6 +79,9 @@ class FirstRunSetup {
   final int? cash, bank;
   final int? buffer, openingSavings;
   final List<SetupBill> bills;
+
+  /// True when finishing must log the salary as income.
+  bool get logsSalary => salaryReceived && (income ?? 0) > 0;
 
   bool get hasWallets => (cash ?? 0) > 0 || (bank ?? 0) > 0;
   bool get hasMoneySettings => buffer != null || openingSavings != null;
@@ -157,5 +165,5 @@ const setupMessages = <String>[
   'Add your monthly income first, or skip this step.', 'Give your goal a name and a target.',
   'Check the amount and due day of each bill.', 'Choose a day between 1 and 31.',
   'Enter a valid positive amount.', 'Enter a valid amount of zero or more.', 'Language', 'Currency',
-  'Welcome to Payday.',
+  'Welcome to Payday.', 'My salary has already arrived this month', "Payday will add it to this month's income.", 'already received',
 ];

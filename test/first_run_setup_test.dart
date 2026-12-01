@@ -6,6 +6,7 @@ import 'package:payday_local/first_run_setup.dart';
 import 'package:payday_local/main.dart';
 import 'package:payday_local/offline_store.dart';
 import 'package:payday_local/pay_cycle.dart';
+import 'package:payday_local/wallets.dart';
 import 'package:payday_local/translations.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
@@ -84,6 +85,7 @@ Future<void> fillEverything(WidgetTester t) async {
   await tapKey(t, 'welcome-start');
   await next(t); // language
   await type(t, 'welcome-income', '10000');
+  await tapKey(t, 'welcome-salary-arrived');
   await next(t);
   await tapKey(t, 'welcome-payday-25');
   await tapKey(t, 'welcome-weekend-after');
@@ -222,6 +224,34 @@ void main() {
       expect(await setting(db, 'onboarding_done'), isNull);
     });
 
+    test('a salary that already arrived is logged once as Income, and not when the switch is off', () async {
+      final db = await openDb();
+      addTearDown(db.close);
+      await SetupStore(db).applyFirstRunSetup(const FirstRunSetup(income: 900000, salaryReceived: true), now: today);
+      final tx = (await db.query('transactions')).single;
+      expect([tx['date'], tx['type'], tx['category'], tx['description'], tx['amount'], tx['note'], tx['bill_id']],
+          ['2026-12-10', 'Income', 'Salary', 'Salary', 900000, 'Added during setup', '']);
+      await db.delete('transactions');
+      await SetupStore(db).applyFirstRunSetup(const FirstRunSetup(income: 900000), now: today);
+      expect(await db.query('transactions'), isEmpty);
+      // Without an income there is nothing to log.
+      await SetupStore(db).applyFirstRunSetup(const FirstRunSetup(salaryReceived: true), now: today);
+      expect(await db.query('transactions'), isEmpty);
+    });
+
+    test('the logged salary does not distort the typed Cash and Bank balances', () async {
+      final db = await openDb();
+      addTearDown(db.close);
+      const plan = FirstRunSetup(income: 900000, salaryReceived: true, cash: 50000, bank: 300000);
+      await SetupStore(db).applyFirstRunSetup(plan, now: today);
+      final setup = WalletSetup.decode(await setting(db, 'wallet_setup'))!;
+      final id = (await db.query('transactions')).single['id'] as int;
+      expect(setup.afterId, id, reason: 'the salary is at or before the wallet start, so it is ignored');
+      final rows = await db.query('transactions');
+      final b = walletBalances(setup, [for (final r in rows) Map<String, Object?>.of(r)], const []);
+      expect([b['Cash'], b['Bank']], [50000, 300000]);
+    });
+
     test('wallets stay off when both balances are zero, and bill codes never collide', () async {
       final db = await openDb();
       addTearDown(db.close);
@@ -240,10 +270,12 @@ void main() {
       await t.pumpWidget(Host(language: 'en', onFinish: (s) => done = s));
       await fillEverything(t);
       expect(key('welcome-safe'), findsOneWidget);
+      expect(find.textContaining('already received'), findsOneWidget);
       expect(find.textContaining('7 450,00'), findsWidgets); // 10 000 - 2 000 saving - 250 power bill (due the 12th) - 300 buffer
       await tapKey(t, 'welcome-finish');
       final plan = done!;
       expect(plan.check(), isNull);
+      expect(plan.salaryReceived, isTrue);
       expect([plan.income, plan.monthlySaving, plan.goalName, plan.goalTarget], [1000000, 200000, 'Aïd sheep', 300000]);
       expect(plan.payday, const PaydayRule(day: 25, weekend: WeekendRule.after));
       expect([plan.cash, plan.bank, plan.buffer, plan.openingSavings], [50000, 150050, 30000, 100000]);
