@@ -101,4 +101,14 @@ void main() {
     await store.reopenMonth('2026-09');
     expect(await carry(), isNull);
   });
+
+  test('cash kept at close goes to next month; reopening removes it', () async {
+    Future<String?> cash() async => (await db.query('settings', where: 'key=?', whereArgs: [cashCarryKey('2026-10')])).firstOrNull?['value'] as String?;
+    await store.saveMonthClose('2026-09', entriesOk: true, balanceOk: true, extra: 97816, openingBalance: 0, cashCarry: 691534);
+    expect(await cash(), '691534');
+    await store.reopenMonth('2026-09');
+    expect(await cash(), isNull);
+    await store.saveMonthClose('2026-09', entriesOk: true, balanceOk: true, extra: 0, openingBalance: 0);
+    expect(await cash(), isNull);
+  });
 }

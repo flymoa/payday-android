@@ -66,7 +66,7 @@ extension _MoreScreen on _FinanceState {
     ]))]),
     SizedBox(height:12),
     SizedBox(width:double.infinity,child:FilledButton.icon(
-     onPressed:ended?()=>monthCloseForm(d):null,icon:PaydayAppIcon(Icons.fact_check_outlined),label:LText(closed?'Review close checks':'Continue to close checks'))),
+     onPressed:ended?()=>monthCloseForm(d):null,icon:PaydayAppIcon(Icons.fact_check_outlined),label:LText(closed?'View month close':'Continue to close checks'))),
    ])),
    header('Check before closing'),
    groupedRows([

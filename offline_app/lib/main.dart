@@ -280,7 +280,12 @@ class _FinanceState extends State<FinanceScreen> with WidgetsBindingObserver{
  bool reserveSyncErrorShown=false;
  bool reminderSyncErrorShown=false;
  late Future<Map<String,List<RowData>>> data=widget.initialData??store.snapshot();
- DateTime selected=DateTime(DateTime.now().year,DateTime.now().month);
+ DateTime _picked=DateTime(DateTime.now().year,DateTime.now().month);
+ /// Month Home shows: last month until it is closed, then the phone's month.
+ DateTime? homeMonth;
+ /// Home always shows [homeMonth]; the other pages show the month picked with the arrows.
+ DateTime get selected=>page==0&&homeMonth!=null?homeMonth!:_picked;
+ set selected(DateTime v)=>_picked=v;
  int page=0;
  WalletSetup? currentWallets; // read with each data load, for the wallet name on rows
  bool welcome=false; // first open on an empty phone
@@ -546,6 +551,7 @@ class _FinanceState extends State<FinanceScreen> with WidgetsBindingObserver{
    if(!snap.hasData)return const SizedBox.shrink();
    final d=snap.data!;
    currentWallets=WalletSetup.decode(Ledger(d).setting(walletSetupKey));
+   homeMonth=monthFromKey(Ledger(d).activeMonth(DateTime.now()));
    final tab=subTab[page]??0;
    Widget screen;
    switch(page){

@@ -231,17 +231,19 @@ class BudgetAssignmentException implements Exception {
 class MonthlyBalance {
  const MonthlyBalance({required this.income,required this.expenses,
   required this.savingsNet,required this.reserveNet,required this.unpaidBills,
-  required this.savingsGap,required this.reserveHold,required this.buffer,this.kridiNet=0});
+  required this.savingsGap,required this.reserveHold,required this.buffer,this.kridiNet=0,this.carriedIn=0});
  final int income,expenses,savingsNet,reserveNet,unpaidBills,savingsGap,reserveHold,buffer;
+ /// Cash kept from last month when it was closed (negative: a deficit carried in).
+ final int carriedIn;
  /// Kridi money out minus in (positive: more left than came in).
  final int kridiNet;
- int get available=>income-expenses-savingsNet-reserveNet-kridiNet;
+ int get available=>carriedIn+income-expenses-savingsNet-reserveNet-kridiNet;
  /// Money released from savings/reserves is available to spend again.
- int get fundsReceived=>income+(savingsNet<0?-savingsNet:0)+(reserveNet<0?-reserveNet:0)+(kridiNet<0?-kridiNet:0);
- int get fundsUsed=>expenses+(savingsNet>0?savingsNet:0)+(reserveNet>0?reserveNet:0)+(kridiNet>0?kridiNet:0);
+ int get fundsReceived=>income+(carriedIn>0?carriedIn:0)+(savingsNet<0?-savingsNet:0)+(reserveNet<0?-reserveNet:0)+(kridiNet<0?-kridiNet:0);
+ int get fundsUsed=>expenses+(carriedIn<0?-carriedIn:0)+(savingsNet>0?savingsNet:0)+(reserveNet>0?reserveNet:0)+(kridiNet>0?kridiNet:0);
  double get usedFraction=>fundsUsed<=0?0:fundsReceived<=0?1:
   (fundsUsed/fundsReceived).clamp(0,1).toDouble();
- int get safe=>freeAfterPlan(income:income,expenses:expenses+reserveNet+kridiNet,
+ int get safe=>freeAfterPlan(income:income+carriedIn,expenses:expenses+reserveNet+kridiNet,
   transferredOut:savingsNet,transferredIn:0,unpaidBills:unpaidBills,
   savingsGap:savingsGap,reserves:reserveHold,buffer:buffer);
 }
