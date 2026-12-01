@@ -21,7 +21,14 @@ class RecurringRule {
  RecurringRule withLast(String month)=>RecurringRule(id:id,type:type,category:category,description:description,
   amount:amount,day:day,start:start,last:month,account:account);
  bool get valid=>['Income','Expense','Savings out','Savings in'].contains(type)&&validMoney(amount)&&
-  day>=1&&day<=28&&RegExp(r'^\d{4}-\d{2}$').hasMatch(start)&&category.isNotEmpty;
+  day>=1&&day<=31&&RegExp(r'^\d{4}-\d{2}$').hasMatch(start)&&category.isNotEmpty;
+}
+
+/// The rule's day inside the given month, clamped to the month's last day
+/// (day 31 becomes Feb 28/29, Apr 30) so it never rolls into the next month.
+DateTime recurringDate(int year,int month,int day){
+ final last=DateTime(year,month+1,0).day;
+ return DateTime(year,month,day>last?last:day);
 }
 
 List<RecurringRule> decodeRules(String? raw){
@@ -48,7 +55,7 @@ List<RecurringEntry> dueRecurringEntries(List<RecurringRule> rules,DateTime now,
   var m=monthFromKey(rule.start);
   if(rule.last!=null){final l=monthFromKey(rule.last!);m=DateTime(l.year,l.month+1);}
   for(var guard=0;guard<240;guard++){
-   final date=dayKey(DateTime(m.year,m.month,rule.day));
+   final date=dayKey(recurringDate(m.year,m.month,rule.day));
    if(date.compareTo(today)>0)break;
    final key=monthKey(m);
    if(!closedMonths.contains(key))out.add(RecurringEntry(rule,key,date));

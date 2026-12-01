@@ -21,3 +21,10 @@ __pycache__/
 # Personal notes, never published
 reports/
 research_notes/
+
+# Claude configuration
+.claude/
+
+# Generated design screenshots
+tool/redesign/
+.flutter-plugins-dependencies

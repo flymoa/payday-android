@@ -1,5 +1,5 @@
 """Add the optional Payday home-screen widget after flutter create.
-Run from offline_app, after configure_app_lock.py. Repeatable.
+Run from the repository root, after configure_app_lock.py. Repeatable.
 The widget only shows text Flutter sends; nothing is read from the database natively.
 """
 from pathlib import Path
