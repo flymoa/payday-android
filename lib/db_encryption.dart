@@ -9,15 +9,42 @@ import 'package:sqflite_sqlcipher/sqflite.dart' as cipher;
 class DatabaseKey {
  static const _storageKey='payday_database_key_v1';
  static const _storage=FlutterSecureStorage();
- static Future<String> obtain()async{
-  final existing=await _storage.read(key:_storageKey);
+ static Future<String> obtain(String databasePath)=>resolveDatabaseKey(databasePath,
+  read:()=>_storage.read(key:_storageKey),
+  write:(key)=>_storage.write(key:_storageKey,value:key));
+}
+
+/// The encrypted database is on the phone but its key is gone, so it cannot be opened.
+class DatabaseKeyLost implements Exception{
+ @override String toString()=>'The database key is missing.';
+}
+
+/// Returns the stored key. A new one is created only when no encrypted database depends on the old one.
+Future<String> resolveDatabaseKey(String databasePath,{required Future<String?> Function() read,
+  required Future<void> Function(String) write})async{
+  final existing=await read();
   if(existing!=null&&RegExp(r'^[0-9a-f]{64}$').hasMatch(existing))return existing;
+  final file=File(databasePath);
+  if(await file.exists()&&await file.length()>=16&&!await fileIsPlainSqlite(databasePath))throw DatabaseKeyLost();
   final random=Random.secure();
   final key=List.generate(32,(_)=>random.nextInt(256).toRadixString(16).padLeft(2,'0')).join();
-  await _storage.write(key:_storageKey,value:key);
+  await write(key);
   // Read back so a storage problem is found before any data depends on this key.
-  if(await _storage.read(key:_storageKey)!=key)throw StateError('Could not store the database key.');
+  if(await read()!=key)throw StateError('Could not store the database key.');
   return key;
+}
+
+/// Renames an unreadable database and its leftovers so a new one can be created. Nothing is deleted
+/// here except an unfinished encryption copy.
+Future<void> setAsideDatabase(String path)async{
+ final stamp=DateTime.now().millisecondsSinceEpoch;
+ await _deleteDatabaseFiles('$path.encrypting');
+ // The pre-encryption copy moves first, so the next launch cannot silently bring back old data.
+ for(final name in ['$path.pre-encryption',path]){
+  for(final suffix in ['-journal','-wal','-shm','']){
+   final file=File('$name$suffix');
+   if(await file.exists())await file.rename('$name.unreadable-$stamp$suffix');
+  }
  }
 }
 

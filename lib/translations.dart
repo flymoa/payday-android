@@ -1,5 +1,10 @@
 // Display-only French and Arabic messages. Stored financial identifiers are never translated.
 const paydayTranslations=<String,List<String>>{
+ "Start with an empty app?":["Repartir d’une application vide ?","هل تبدأ بتطبيق فارغ؟"],
+ "Your current records cannot be opened on this phone. You need a backup file and its password to get them back.":["Vos données actuelles ne peuvent pas être ouvertes sur ce téléphone. Il faut un fichier de sauvegarde et son mot de passe pour les récupérer.","لا يمكن فتح بياناتك الحالية على هذا الهاتف. تحتاج إلى ملف النسخة وكلمة مروره لاسترجاعها."],
+ "Start fresh":["Repartir à zéro","ابدأ من جديد"],
+ "The key that protects your records is missing, so they cannot be opened. Try again first. If this screen returns, start fresh and restore a backup.":["La clé qui protège vos données est introuvable. Réessayez d’abord. Si cet écran revient, repartez à zéro et restaurez une sauvegarde.","مفتاح حماية بياناتك مفقود، لذلك لا يمكن فتحها. أعد المحاولة أولًا. إذا عادت هذه الشاشة، ابدأ من جديد واسترجع نسخة."],
+ "Start fresh and restore a backup":["Repartir à zéro et restaurer","ابدأ من جديد واسترجع نسخة"],
  "Paid off":["Remboursés","المسدَّدة"],
  "Paid off on {0}":["Remboursé le {0}","سُدّد في {0}"],
  "Settled on {0}":["Réglé le {0}","سُوّي في {0}"],

@@ -72,14 +72,31 @@ class PaydayStartup extends StatefulWidget{
 class _PaydayStartupState extends State<PaydayStartup>{
  late final store=widget.store??OfflineStore();
  late Future<AppPreferences> preferences=store.loadAppPreferences();
+ void retry(){final next=store.loadAppPreferences();setState((){preferences=next;});}
+ Future<void> startFresh(BuildContext context)async{
+  final confirmed=await showDialog<bool>(context:context,builder:(dialog)=>AlertDialog(
+   title:const LText('Start with an empty app?'),
+   content:const LText('Your current records cannot be opened on this phone. You need a backup file and its password to get them back.'),
+   actions:[
+    TextButton(onPressed:()=>Navigator.pop(dialog,false),child:const LText('Cancel')),
+    FilledButton(onPressed:()=>Navigator.pop(dialog,true),child:const LText('Start fresh')),
+   ]));
+  if(confirmed!=true)return;
+  try{await store.setAsideUnreadableDatabase();}catch(_){/* The retry below shows this screen again. */}
+  if(mounted)retry();
+ }
  @override Widget build(BuildContext context)=>FutureBuilder<AppPreferences>(future:preferences,builder:(context,snapshot){
   if(snapshot.hasData)return PaydayLocal(store:store,initialPreferences:snapshot.data!,welcomeOnFirstRun:true);
   return MaterialApp(debugShowCheckedModeBanner:false,home:Scaffold(backgroundColor:paydaySand,
    body:SafeArea(child:Center(child:Padding(padding:const EdgeInsets.all(24),child:snapshot.hasError?
-    Column(mainAxisSize:MainAxisSize.min,children:[
-     const LText('Could not read your app settings. Your records have not been opened.',textAlign:TextAlign.center),
-     const SizedBox(height:16),FilledButton(onPressed:(){final next=store.loadAppPreferences();setState((){preferences=next;});},child:const LText('Try again')),
-    ]):const SizedBox.shrink())))));
+    SingleChildScrollView(child:Column(mainAxisSize:MainAxisSize.min,children:[
+     LText(snapshot.error is DatabaseKeyLost?
+      'The key that protects your records is missing, so they cannot be opened. Try again first. If this screen returns, start fresh and restore a backup.':
+      'Could not read your app settings. Your records have not been opened.',textAlign:TextAlign.center),
+     const SizedBox(height:16),FilledButton(onPressed:retry,child:const LText('Try again')),
+     if(snapshot.error is DatabaseKeyLost)Builder(builder:(context)=>TextButton(
+      onPressed:()=>startFresh(context),child:const LText('Start fresh and restore a backup'))),
+    ])):const SizedBox.shrink())))));
  });
 }
 const kInk=PaydayColors.ink, kJade=paydayEmerald, kCream=paydaySand;
@@ -245,7 +262,7 @@ class _FinanceState extends State<FinanceScreen> with WidgetsBindingObserver{
  bool exportingBackup=false;
  bool restoringBackup=false;
  BackupCipher get backupCipher=>widget.backupCipher??const BackupCipher();
- late final RestoreSnapshot snapshots=widget.restoreSnapshot??RestoreSnapshot(password:DatabaseKey.obtain);
+ late final RestoreSnapshot snapshots=widget.restoreSnapshot??RestoreSnapshot(password:OfflineStore.databaseKey);
  bool preferencesSaving=false;
  final scaffoldKey=GlobalKey<ScaffoldState>();
  String get currency=>supportedCurrency(widget.preferences.currency);

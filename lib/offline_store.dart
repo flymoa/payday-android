@@ -44,11 +44,14 @@ class OfflineStore {
   await d.execute('CREATE INDEX IF NOT EXISTS ix_allocations_goal ON allocations(goal_id)');
   await d.execute('CREATE INDEX IF NOT EXISTS ix_allocations_month ON allocations(month)');
  }
+ /// Only for a lost database key: keeps the unreadable file and lets a new database be created.
+ Future<void> setAsideUnreadableDatabase()async=>setAsideDatabase(await databaseFile());
+ static Future<String> databaseFile()async=>path.join(await getDatabasesPath(),'payday_local_v1.db');
+ static Future<String> databaseKey()async=>DatabaseKey.obtain(await databaseFile());
  Future<Database> get db async {
   if (_database!=null) return _database!;
-  final root = await getDatabasesPath();
-  final file=path.join(root,'payday_local_v1.db');
-  final key=await DatabaseKey.obtain();
+  final file=await databaseFile();
+  final key=await DatabaseKey.obtain(file);
   String? password=key;
   try{
    await encryptDatabaseIfNeeded(file,key);
