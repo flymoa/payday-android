@@ -72,7 +72,9 @@ Color specIconAccent(bool dark) => dark ? PaydayColors.darkCopper : PaydayColors
 /// Spec icon for an app icon, or null to keep the app's existing drawing.
 /// Directional controls (back, chevrons, close) and the add button keep theirs:
 /// the spec versions are decorated badges, not controls, and don't mirror for Arabic.
-String? specIconForIcon(IconData icon) => const <IconData, String>{
+String? specIconForIcon(IconData icon) => _specByIcon[icon];
+// IconData overrides ==, so this map cannot be const.
+final _specByIcon = <IconData, String>{
   Icons.space_dashboard_outlined: 'home', Icons.space_dashboard: 'home',
   Icons.receipt_long_outlined: 'records', Icons.receipt_long: 'records',
   Icons.pie_chart_outline: 'budgets',
@@ -94,7 +96,7 @@ String? specIconForIcon(IconData icon) => const <IconData, String>{
   Icons.key_outlined: 'key', Icons.vpn_key_outlined: 'key',
   Icons.local_atm_outlined: 'cash',
   Icons.storefront_outlined: 'hanout',
-}[icon];
+};
 
 /// Words that point to one of the spec's Moroccan categories (English, French,
 /// Arabic, darija). Checked before the general glyph so "Hanout" gets the shop
