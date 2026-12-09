@@ -221,7 +221,7 @@ void main() {
   // Design-system sheet: logo, opening frames, the 54 spec icons and the zellige band.
   for (final dark in [false, true]) {
     testWidgets('render design system sheet ${dark ? 'dark' : 'light'}', (t) async {
-      t.view.physicalSize = const Size(1200, 1900);
+      t.view.physicalSize = const Size(1200, 2600);
       t.view.devicePixelRatio = 2;
       addTearDown(t.view.reset);
       final bg = dark ? PaydayColors.darkBackground : PaydayColors.sand;
