@@ -3,6 +3,7 @@ import 'design_tokens.dart';
 import 'package:flutter/material.dart';
 import 'localization.dart';
 import 'category_icon.dart';
+import 'spec_icons.dart';
 
 /// A single vector vocabulary for PAYDAY navigation, tools and controls.
 /// Existing IconTheme colors preserve selected, disabled and warning states.
@@ -32,7 +33,12 @@ class _AppPainter extends CustomPainter{
  final bool dark;
  final TextDirection direction;
  @override void paint(Canvas c,Size size){
-  // The design canvas icon set first; the app's own drawings only for icons it doesn't cover.
+  // The design-system spec icons first, then the canvas set, then the app's own drawings.
+  final specName=specIconForIcon(icon);
+  if(specName!=null){
+   SpecIconPainter(specName,ink:color,accent:withAccent?specIconAccent(dark):null).paint(c,size);
+   return;
+  }
   final canvasName=canvasGlyphForIcon(icon);
   if(canvasName!=null){
    CanvasGlyphPainter(canvasName,color,mirror:direction==TextDirection.rtl&&const {'chev','back','swap'}.contains(canvasName)).paint(c,size);

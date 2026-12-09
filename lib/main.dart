@@ -34,6 +34,7 @@ import 'add_button.dart';
 import 'transaction_categories.dart';
 import 'app_icon.dart';
 import 'category_icon.dart';
+import 'zellige.dart';
 import 'dart:io';
 import 'dart:convert';
 import 'v3_logic.dart';
@@ -449,7 +450,7 @@ class _FinanceState extends State<FinanceScreen> with WidgetsBindingObserver{
  /// Amount without the currency, for lists where the currency is obvious.
  String plain(int cents)=>localizedNumber(cents,language,grouped:true);
  Widget iconTile(IconData icon,{Color? color,Color? background,double size=40})=>Container(width:size,height:size,
-  decoration:BoxDecoration(color:background??(isDark?PaydayColors.darkIconDisc:PaydayColors.mintTint),borderRadius:BorderRadius.circular(PaydayRadius.lg)),
+  decoration:BoxDecoration(color:background??(isDark?PaydayColors.darkIconDisc:PaydayColors.mintTint),shape:BoxShape.circle),
   child:Center(child:PaydayAppIcon(icon,size:size*.5,color:color)));
  /// A content card: lifted surface, 1px border, radius 14, no shadow.
  Widget contentCard(Widget child,{Key? key})=>Material(key:key,

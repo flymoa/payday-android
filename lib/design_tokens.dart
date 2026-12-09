@@ -40,6 +40,7 @@ abstract final class PaydayColors {
   static const darkIconDisc = Color(0xff34467F); // 1.73:1 on the dark card; darkIcon on it 7.42:1, darkPrimary 4.22:1 (icons/bold glyphs only)
   static const darkBudgetDisc = darkIconDisc;
   static const darkOpeningMark = Color(0xff9DB6EE);
+  static const darkMarkTile = Color(0xff162040); // logo tile in dark mode (design system)
   static const darkCopper = Color(0xffF6B95A);
   static const darkStatusOver = Color(0xffF08A7C); // 6.41:1 on the dark card. Not for the hero: only 3.36:1 on royal blue
   static const darkStatusOverBorder = Color(0xff6B3A35);

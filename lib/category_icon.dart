@@ -1,5 +1,6 @@
 import 'design_tokens.dart';
 import 'canvas_icons.dart';
+import 'spec_icons.dart';
 import 'package:flutter/material.dart';
 
 /// PAYDAY's category glyphs share a 24-unit grid and rounded strokes.
@@ -8,17 +9,21 @@ class PaydayCategoryIcon extends StatelessWidget {
  const PaydayCategoryIcon(this.category,{super.key,this.size=40,this.bare=false});
  final String category;
  final double size;
- /// Just the glyph, without its tile (category picker).
+ /// Just the glyph, without its disc (category picker).
  final bool bare;
  @override Widget build(BuildContext context){
   final dark=Theme.of(context).brightness==Brightness.dark;
-  final glyph=CustomPaint(painter:CanvasGlyphPainter(canvasGlyphForCategory(categoryGlyph(category)),
-   dark?PaydayColors.darkIcon:PaydayColors.emerald));
+  // Spec icon (1.75 stroke, one saffron detail) where the design system has one;
+  // the app's own glyph for categories it doesn't cover (leisure, pets, custom names).
+  final spec=specIconForCategory(category);
+  final glyph=CustomPaint(painter:spec!=null
+   ?SpecIconPainter(spec,ink:specIconInk(dark),accent:specIconAccent(dark))
+   :CanvasGlyphPainter(canvasGlyphForCategory(categoryGlyph(category)),dark?PaydayColors.darkIcon:PaydayColors.emerald));
   if(bare)return ExcludeSemantics(child:SizedBox.square(dimension:size,child:glyph));
-  // Rounded tile with a stroke glyph, as on the design canvas.
+  // Round tinted badge, as in the design system.
   return ExcludeSemantics(child:Container(width:size,height:size,
-   padding:EdgeInsets.all(size*.24),
-   decoration:BoxDecoration(borderRadius:BorderRadius.circular(PaydayRadius.lg),color:canvasTileColor(dark)),
+   padding:EdgeInsets.all(size*.22),
+   decoration:BoxDecoration(shape:BoxShape.circle,color:canvasTileColor(dark)),
    child:glyph));
  }
 }

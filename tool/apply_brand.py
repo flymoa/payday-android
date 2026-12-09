@@ -18,7 +18,7 @@ import xml.etree.ElementTree as ET
 res = Path('android/app/src/main/res')
 background = '''<?xml version="1.0" encoding="utf-8"?>
 <layer-list xmlns:android="http://schemas.android.com/apk/res/android">
-    <item><shape android:shape="rectangle"><solid android:color="#FBF6EA" /></shape></item>
+    <item><shape android:shape="rectangle"><solid android:color="#EAF6FB" /></shape></item>
 </layer-list>
 '''
 for directory in ['drawable', 'drawable-v21']:
@@ -40,13 +40,13 @@ for target in res.glob('values*/styles.xml'):
         style.set('parent', 'Theme.AppCompat.DayNight.NoActionBar')
         values = {
             'android:windowBackground': '@drawable/launch_background',
-            'android:statusBarColor': '#FBF6EA',
-            'android:navigationBarColor': '#FBF6EA',
+            'android:statusBarColor': '#EAF6FB',
+            'android:navigationBarColor': '#EAF6FB',
             'android:windowLightStatusBar': 'true',
             'android:windowLightNavigationBar': 'true',
         }
         if style.get('name') == 'LaunchTheme':
-            values['android:windowSplashScreenBackground'] = '#FBF6EA'
+            values['android:windowSplashScreenBackground'] = '#EAF6FB'
             values['android:windowSplashScreenAnimatedIcon'] = '@drawable/launch_empty'
             values['android:windowSplashScreenIconBackgroundColor'] = '#00000000'
         for name, value in values.items():

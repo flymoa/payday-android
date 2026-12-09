@@ -11,6 +11,12 @@ import 'package:payday_local/app_preferences.dart';
 import 'package:payday_local/finance.dart';
 import 'package:payday_local/main.dart';
 import 'package:payday_local/offline_store.dart';
+import 'package:payday_local/brand.dart';
+import 'package:payday_local/design_tokens.dart';
+import 'package:payday_local/opening.dart';
+import 'package:payday_local/spec_icon_data.dart';
+import 'package:payday_local/spec_icons.dart';
+import 'package:payday_local/zellige.dart';
 
 class PreviewStore extends OfflineStore {
   @override
@@ -210,5 +216,71 @@ void main() {
         await expectLater(find.byType(MaterialApp), matchesGoldenFile('shots/budget_card_${language}_$state$dark.png'));
       });
     }
+  }
+
+  // Design-system sheet: logo, opening frames, the 54 spec icons and the zellige band.
+  for (final dark in [false, true]) {
+    testWidgets('render design system sheet ${dark ? 'dark' : 'light'}', (t) async {
+      t.view.physicalSize = const Size(1200, 1900);
+      t.view.devicePixelRatio = 2;
+      addTearDown(t.view.reset);
+      final bg = dark ? PaydayColors.darkBackground : PaydayColors.sand;
+      final ink = dark ? PaydayColors.darkText : PaydayColors.ink;
+      Widget icon(String id, bool accent) => Column(mainAxisSize: MainAxisSize.min, children: [
+        Container(width: 44, height: 44, padding: const EdgeInsets.all(10),
+          decoration: BoxDecoration(shape: BoxShape.circle, color: dark ? PaydayColors.darkIconDisc : PaydayColors.mintTint),
+          child: CustomPaint(painter: SpecIconPainter(id, ink: specIconInk(dark), accent: accent ? specIconAccent(dark) : null))),
+        const SizedBox(height: 4),
+        SizedBox(width: 64, child: Text(paydaySpecIconLabels[id]!, textAlign: TextAlign.center, maxLines: 1,
+          overflow: TextOverflow.ellipsis, style: TextStyle(fontFamily: 'DMSans', fontSize: 9, color: ink))),
+      ]);
+      await t.pumpWidget(MaterialApp(debugShowCheckedModeBanner: false,
+        theme: ThemeData(brightness: dark ? Brightness.dark : Brightness.light),
+        home: Scaffold(backgroundColor: bg, body: Padding(padding: const EdgeInsets.all(16), child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
+              const PaydayMark(size: 96), const SizedBox(width: 16), const PaydayMark(size: 48),
+              const SizedBox(width: 16), const PaydayMark(size: 24), const SizedBox(width: 24), const PaydayBrand(),
+            ]),
+            const SizedBox(height: 12),
+            Row(children: [for (final p in [.1, .25, .35, .45, .6, 1.0])
+              SizedBox(width: 90, height: 74, child: CustomPaint(painter: PaydayOpeningPainter(progress: p, dark: dark)))]),
+            const SizedBox(height: 12),
+            const ZelligeStrip(),
+            const SizedBox(height: 12),
+            Text('Categories (accent on)', style: TextStyle(fontFamily: 'DMSans', fontWeight: FontWeight.w700, color: ink)),
+            Wrap(spacing: 4, runSpacing: 8, children: [for (final id in paydayCategorySpecIds) icon(id, true)]),
+            const SizedBox(height: 12),
+            Text('UI icons (accent off, as in the app chrome)', style: TextStyle(fontFamily: 'DMSans', fontWeight: FontWeight.w700, color: ink)),
+            Wrap(spacing: 4, runSpacing: 8, children: [for (final id in paydayUiSpecIds) icon(id, false)]),
+            const SizedBox(height: 12),
+            Text('UI icons (accent on)', style: TextStyle(fontFamily: 'DMSans', fontWeight: FontWeight.w700, color: ink)),
+            Wrap(spacing: 4, runSpacing: 8, children: [for (final id in paydayUiSpecIds) icon(id, true)]),
+          ])))));
+      await t.pump();
+      await expectLater(find.byType(MaterialApp), matchesGoldenFile('shots/0_design_system_${dark ? 'dark' : 'light'}.png'));
+    });
+  }
+
+  // Seasonal goal: sheep icon in the list, zellige band on the detail sheet.
+  for (final mode in [ThemeMode.light, ThemeMode.dark]) {
+    testWidgets('render seasonal goal ${mode.name}', (t) async {
+      t.view.physicalSize = const Size(780, 1688);
+      t.view.devicePixelRatio = 2;
+      addTearDown(t.view.reset);
+      await t.pumpWidget(PaydayLocal(
+          initialData: Future.value(sample()),
+          store: PreviewStore(),
+          preferencesWriter: (_) async {},
+          initialPreferences: AppPreferences(appearance: mode, language: 'en')));
+      await t.pumpAndSettle();
+      await t.tap(find.byKey(const ValueKey('bottom-3')));
+      await t.pumpAndSettle();
+      await t.ensureVisible(find.byKey(const ValueKey('goal-1')));
+      await t.pumpAndSettle();
+      await t.tap(find.byKey(const ValueKey('goal-1')));
+      await t.pumpAndSettle();
+      await expectLater(find.byType(MaterialApp), matchesGoldenFile('shots/4z_goal_seasonal_${mode.name}.png'));
+    });
   }
 }

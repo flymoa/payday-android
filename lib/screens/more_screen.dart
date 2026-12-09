@@ -307,6 +307,8 @@ extension _MoreScreen on _FinanceState {
   final held=s.held,needed=s.needed,goal=s.goal,guidance=s.guidance,overdue=s.overdue,active=s.active,next=s.next,contributed=s.contributed;
   await sheet(st(r,'name'),(c,rebuild)=>Column(
      crossAxisAlignment:CrossAxisAlignment.start,children:[
+      // Zellige band: the one cultural accent, on seasonal goals and funded milestones only.
+      if(isSeasonalGoal(st(r,'name'))||(needed==0&&goal>0))...[const ZelligeStrip(key:ValueKey('goal-zellige')),SizedBox(height:12)],
       Row(children:[Expanded(child:Text(st(r,'name'),
        style:TextStyle(color:ink,fontSize:17,fontWeight:FontWeight.w800))),
        IconButton(key:ValueKey('goal-edit'),onPressed:(){Navigator.pop(c);reserveForm(r);},tooltip:tr(context,'Edit goal'),
@@ -368,7 +370,9 @@ extension _MoreScreen on _FinanceState {
    final s=reserveState(d,r);
    final share=s.remainingThisMonth;
    final done=s.needed==0;
-   return listRow(key:ValueKey('goal-${val(r,'id')}'),onTap:()=>goalTapped(d,r),leading:iconTile(done?Icons.check_circle_outline:Icons.savings_outlined),
+   // Ramadan and Aïd goals show their own icon (crescent, sheep); the rest the generic goal glyph.
+   return listRow(key:ValueKey('goal-${val(r,'id')}'),onTap:()=>goalTapped(d,r),
+    leading:done?iconTile(Icons.check_circle_outline):isSeasonalGoal(st(r,'name'))?PaydayCategoryIcon(st(r,'name')):iconTile(Icons.savings_outlined),
     title:rowTitle(st(r,'name'),raw:true),
     subtitle:s.dated?'Ready by ${shortDay(st(r,'due'))} · ${hijriLabel(parseDay(st(r,'due')))}':'No due date',
     amount:done?null:s.dated&&!s.overdue&&share>0?money(share):null,

@@ -99,7 +99,7 @@ class PaydayOpeningPainter extends CustomPainter {
   void paint(Canvas canvas, Size size) {
     final appear = _ease(_phase(progress, 0, .34));
     final settle = _ease(_phase(progress, .12, .55));
-    final dot = _phase(progress, .20, .62);
+    final dot = _phase(progress, .22, .62);
     final pulse = _phase(progress, .48, .88);
     canvas.save();
     canvas.scale(size.width / 280, size.height / 230);
@@ -114,24 +114,18 @@ class PaydayOpeningPainter extends CustomPainter {
     canvas.rotate(-.035 * (1 - settle));
     canvas.scale(1.12);
     canvas.translate(-50, -50);
-    canvas.saveLayer(const Rect.fromLTWH(-5, -5, 110, 110), Paint()..color = Colors.white.withValues(alpha: appear));
-    canvas.drawRRect(RRect.fromRectAndRadius(const Rect.fromLTWH(0, 0, 100, 100), const Radius.circular(paydayMarkCorner)), Paint()..color = paydayEmerald);
-    canvas.save();
-    canvas.clipRect(Rect.fromLTWH(0, 100 * (1 - appear), 100, 100));
-    final p = Paint()..color = paydaySand;
-    canvas.drawRect(const Rect.fromLTWH(25, 19, 16, 62), p);
-    canvas.drawPath(Path()..moveTo(25, 19)..lineTo(53, 19)..cubicTo(85, 19, 85, 63, 53, 63)..lineTo(25, 63)..close(), p);
-    canvas.drawCircle(const Offset(52, 41), 7, Paint()..color = paydayEmerald);
-    canvas.restore();
-    if (progress > .20) {
+    // Tile fades in, the P rises, the calendar tab drops onto it, then the coin
+    // falls into the bowl with one soft bounce. At rest it is exactly the app icon.
+    final tab = _ease(_phase(progress, .16, .38));
+    Offset? coin;
+    var coinAlpha = 0.0;
+    if (progress > .22) {
       final eased = _ease(dot);
-      final bounce = math.sin(dot * math.pi * 2) * math.pow(1 - dot, 2) * 7;
-      final x = 88 + (57 - 88) * eased, y = 15 + (75.5 - 15) * eased - bounce;
-      final width = 11 + 15 * _ease(_phase(dot, .60, 1));
-      canvas.drawRRect(RRect.fromRectAndRadius(Rect.fromLTWH(x - width / 2, y - 5.5, width, 11), const Radius.circular(5.5)),
-        Paint()..color = paydaySaffron.withValues(alpha: _ease(_phase(progress, .20, .30))));
+      final bounce = math.sin(dot * math.pi * 2) * math.pow(1 - dot, 2) * 6;
+      coin = Offset(44 + (paydayMarkCoin.dx - 44) * eased, -14 + (paydayMarkCoin.dy + 14) * eased - bounce);
+      coinAlpha = _ease(_phase(progress, .22, .32));
     }
-    canvas.restore();
+    paintPaydayMark(canvas, dark: dark, tile: appear, letter: appear, tab: tab, coin: coin, coinAlpha: coinAlpha);
     canvas.restore();
   }
   @override
