@@ -58,6 +58,9 @@ String localizedNumber(int cents,String language,{bool grouped=false})=>
  grouped?arabicNumber(_digits(cents,grouped:true),language):_digits(cents);
 /// Whole units only, for summary figures ("12 500").
 String localizedWhole(int cents,String language)=>arabicNumber(_digits(cents,grouped:true).split(',').first,language);
+/// Exact compact money: omit decimals only when there are no fractional units.
+String localizedCompactAmount(int cents,String language)=>cents%100==0
+ ?localizedWhole(cents,language):localizedNumber(cents,language,grouped:true);
 /// Amounts on screen group thousands like Moroccan receipts: "1 284,50 DH". Inputs stay ungrouped ("1284,50").
 /// In Arabic the currency is written as a word after the number ("1,240.00 درهم").
 const arabicCurrency={'MAD':'درهم','EUR':'يورو','USD':'دولار','GBP':'جنيه'};

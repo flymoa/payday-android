@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:payday_local/app_preferences.dart';
 import 'package:payday_local/main.dart';
+import 'package:payday_local/finance.dart';
+import 'package:payday_local/localization.dart';
 
 void main() {
   final m = DateTime.now().toIso8601String().substring(0, 7);
@@ -30,6 +32,34 @@ void main() {
     for (final label in ['List', 'Calendar', 'Reports', 'Review']) {
       expect(find.text(label), findsWidgets, reason: label);
     }
+    expect(t.takeException(), isNull);
+  });
+
+  test('one rounding policy and exact compact amounts', () {
+    expect(roundedPercent(132724, 431019), 31);
+    expect(roundedPercent(0, 0), 0);
+    expect(roundedPercent(-31, 100), -31);
+    expect(localizedCompactAmount(47276, 'en'), '472,76');
+    expect(localizedCompactAmount(47200, 'en'), '472');
+  });
+
+  testWidgets('All months hides only the records month selector and can be reversed', (t) async {
+    await openRecords(t, 0);
+    final previous = find.byKey(const ValueKey('nav-month-previous'));
+    final all = find.byKey(const ValueKey('records-all-months'));
+    expect(previous, findsOneWidget);
+    await t.tap(all);
+    await t.pumpAndSettle();
+    expect(previous, findsNothing);
+    await t.tap(find.byKey(const ValueKey('subtab-1-1')));
+    await t.pumpAndSettle();
+    expect(previous, findsOneWidget, reason: 'calendar retains its month scope');
+    await t.tap(find.byKey(const ValueKey('subtab-1-0')));
+    await t.pumpAndSettle();
+    expect(previous, findsNothing);
+    await t.tap(all);
+    await t.pumpAndSettle();
+    expect(previous, findsOneWidget);
     expect(t.takeException(), isNull);
   });
 

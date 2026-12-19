@@ -1,5 +1,13 @@
 // Display-only French and Arabic messages. Stored financial identifiers are never translated.
 const paydayTranslations=<String,List<String>>{
+ "Bill identifier (advanced)":["Identifiant de facture (avancé)","معرّف الفاتورة (متقدم)"],
+ "No records yet. Tap + to add your first expense.":["Aucune opération. Touchez + pour ajouter votre première dépense.","لا توجد عمليات بعد. اضغط + لتسجيل أول مصروف."],
+ "Dot = payday · outline = selected day":["Point = jour de paie · contour = jour sélectionné","النقطة = يوم الراتب · الإطار = اليوم المحدد"],
+ "Spending: low to high":["Dépenses : faibles à élevées","المصروفات: من الأقل إلى الأعلى"],
+ "Current month to date compared with the full previous month.":["Mois en cours à ce jour comparé au mois précédent complet.","الشهر الحالي حتى اليوم مقارنةً بالشهر السابق كاملًا."],
+ "About {0} a day within category budgets until payday":["Environ {0} par jour dans les budgets de catégories jusqu’à la paie","حوالي {0} يوميًا ضمن ميزانيات الفئات حتى الراتب"],
+ "Unused category budgets, not your Safe to spend balance.":["Budgets de catégories non utilisés, et non le montant disponible.","المتبقي من ميزانيات الفئات، وليس المبلغ المتاح للصرف."],
+ "Money used: {0}%":["Argent utilisé : {0} %","المال المستخدم: {0}%"],
  "Remove split":["Annuler la répartition","إلغاء التقسيم"],
  "Remove the bill ID before splitting this expense.":["Retirez l’identifiant de facture avant de répartir cette dépense.","أزل معرّف الفاتورة قبل تقسيم هذه المصروفات."],
  "Start with an empty app?":["Repartir d’une application vide ?","هل تبدأ بتطبيق فارغ؟"],

@@ -500,7 +500,8 @@ extension _Forms on _FinanceState {
   final billCategories=categoryChoices(d,'Expense',existing:existing==null?null:category);
   if(!billCategories.contains(category))category=billCategories.first;
   await sheet(existing==null?'Add a bill':'Edit bill',(c,rebuild)=>Column(children:[
-   field(name,'Bill name'),field(code,'Unique Bill ID'),field(value,'Due amount (${currencyLabel(currency,language)})',number:true),field(note,'Note'),
+   field(name,'Bill name'),field(value,'Due amount (${currencyLabel(currency,language)})',number:true),field(note,'Note (optional)'),
+   ExpansionTile(tilePadding:EdgeInsets.zero,maintainState:true,title:LText('Bill identifier (advanced)'),children:[field(code,'Unique Bill ID')]),
    DropdownButtonFormField<String>(initialValue:category,items:billCategories.map((name)=>DropdownMenuItem(value:name,child:LText(name,category:true))).toList(),onChanged:(v){if(v!=null)category=v;}),
    TextButton(onPressed:()async{final p=await showDatePicker(context:c,initialDate:date,firstDate:DateTime(2000),lastDate:DateTime(2100));if(p!=null)rebuild(()=>date=p);},child:LText('Due: ${uiDay(date)}')),
    SwitchListTile(key:const Key('bill-repeat-monthly'),contentPadding:EdgeInsets.zero,value:repeatMonthly,onChanged:(v)=>rebuild(()=>repeatMonthly=v),
