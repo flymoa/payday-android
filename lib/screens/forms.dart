@@ -118,7 +118,8 @@ extension _Forms on _FinanceState {
   var cats=categoriesFor(type,editing:existing!=null);
   if(category.isNotEmpty&&!cats.contains(category)){if(prefill!=null){cats=[category,...cats];}else{category=cats.first;}}
   var date=existing==null?(initialDate??(prefill!=null||copyFrom!=null||month==monthKey(DateTime.now())?DateTime.now():selected)):parseDay(st(existing,'date'));
-  var submitting=false,checkingMoney=false;
+  var submitting=false;
+  String? amountError;
   var categoryMissing=false;
   List<(String,int)>? splits;var keepAsQuickAdd=false;
   final lastCategory=Ledger(d).setting(lastExpenseCategoryKey)??'';
@@ -134,7 +135,7 @@ extension _Forms on _FinanceState {
   DateTime dayOffset(int days){final n=DateTime.now();return DateTime(n.year,n.month,n.day+days);}
   String liveTitle()=>existing!=null?'Edit transaction':prefill!=null?'Record bill payment':copyFrom!=null?'Duplicate transaction':
    type=='Expense'?'Add expense':type=='Income'?'Add income':'Savings transfer';
-  await sheet(existing==null?(prefill==null?(copyFrom==null?'New transaction':'Duplicate transaction'):'Record bill payment'):'Edit transaction',liveTitle:liveTitle,(c,rebuild)=>Column(children:[
+  await sheet(existing==null?(prefill==null?(copyFrom==null?'New transaction':'Duplicate transaction'):'Record bill payment'):'Edit transaction',liveTitle:liveTitle,(c,rebuild)=>AbsorbPointer(absorbing:submitting,child:Column(children:[
    if(prefill!=null)Padding(padding:EdgeInsets.only(bottom:12),child:LText(
       'Prefilled from your bill. You can change every field; the payment date defaults to today, not the bill due date.',
       style:TextStyle(color:jade,fontSize:PaydayType.caption,fontWeight:FontWeight.w600))),
@@ -146,7 +147,7 @@ extension _Forms on _FinanceState {
       padding:EdgeInsets.symmetric(vertical:12,horizontal:2),backgroundColor:selected?surface:Colors.transparent,
       foregroundColor:selected?ink:muted,elevation:selected?1:0,shadowColor:Colors.black26,shape:StadiumBorder()),
       onPressed:submitting?null:()=>rebuild((){
-       type=entry=='Savings'?'Savings out':entry;cats=categoriesFor(type);category=entry=='Expense'?'':cats.contains(entry=='Income'?'Salary':'Savings')?
+       splits=null;type=entry=='Savings'?'Savings out':entry;cats=categoriesFor(type);category=entry=='Expense'?'':cats.contains(entry=='Income'?'Salary':'Savings')?
         (entry=='Income'?'Salary':'Savings'):cats.first;allCategories=false;
       }),child:LText(entry,style:TextStyle(fontSize:14,fontWeight:FontWeight.w700))));
     }).toList())),
@@ -164,10 +165,10 @@ extension _Forms on _FinanceState {
      style:TextStyle(fontSize:PaydayType.caption,color:muted),textAlign:TextAlign.center),
    ],
    SizedBox(height:18),
-   TextField(controller:amt,autofocus:fresh,onChanged:(_)=>rebuild((){}),textAlign:TextAlign.center,keyboardType:TextInputType.numberWithOptions(decimal:true),
+   TextField(controller:amt,autofocus:fresh,onChanged:(_)=>rebuild(()=>amountError=null),textAlign:TextAlign.center,keyboardType:TextInputType.numberWithOptions(decimal:true),
     style:TextStyle(fontFamily:'Bricolage',fontSize:34,fontWeight:FontWeight.w800,color:ink),
     decoration:InputDecoration(labelText:tr(context,'Amount (${currencyLabel(currency,language)})'),floatingLabelBehavior:FloatingLabelBehavior.always,
-     labelStyle:TextStyle(fontWeight:FontWeight.w700,color:muted),hintText:inputNumber(0),hintStyle:TextStyle(color:muted.withValues(alpha:.45)),
+     errorText:amountError==null?null:tr(context,amountError!),labelStyle:TextStyle(fontWeight:FontWeight.w700,color:muted),hintText:inputNumber(0),hintStyle:TextStyle(color:muted.withValues(alpha:.45)),
      filled:true,fillColor:surface,contentPadding:EdgeInsets.symmetric(horizontal:16,vertical:18),
      border:OutlineInputBorder(borderRadius:BorderRadius.circular(PaydayRadius.lg),borderSide:BorderSide(color:jade,width:2)),
      enabledBorder:OutlineInputBorder(borderRadius:BorderRadius.circular(PaydayRadius.lg),borderSide:BorderSide(color:jade,width:2)),
@@ -185,7 +186,7 @@ extension _Forms on _FinanceState {
     if(existing==null)TextButton.icon(key:ValueKey('transaction-paste'),onPressed:()async{
      final m=await pasteBankMessage();if(m==null)return;
      rebuild((){amt.text=inputNumber(m.amountCents);if(m.merchant.isNotEmpty){desc.text=m.merchant;details=true;}
-      if(m.date!=null)date=m.date!;if(m.income&&type!='Income'){type='Income';cats=categoriesFor(type);category=cats.contains('Salary')?'Salary':cats.first;}});
+      if(m.date!=null)date=m.date!;if(m.income&&type!='Income'){splits=null;type='Income';cats=categoriesFor(type);category=cats.contains('Salary')?'Salary':cats.first;}});
     },icon:PaydayAppIcon(Icons.content_paste,size:18),label:LText('Paste SMS')),
    ]),
    SizedBox(height:10),
@@ -210,7 +211,7 @@ extension _Forms on _FinanceState {
      ...choices.map((name)=>SizedBox(width:(limits.maxWidth-24)/4,height:tileHeight,child:OutlinedButton(
       style:OutlinedButton.styleFrom(padding:EdgeInsets.all(3),backgroundColor:name==category?(isDark?PaydayColors.darkIconDisc:PaydayColors.mintTint):surface,foregroundColor:ink,
        side:BorderSide(color:name==category?jade:line,width:name==category?2:1),shape:RoundedRectangleBorder(borderRadius:BorderRadius.circular(PaydayRadius.lg))),
-      onPressed:()=>rebuild(()=>category=name),child:Column(mainAxisAlignment:MainAxisAlignment.center,children:[
+      onPressed:()=>rebuild((){if(category!=name)splits=null;category=name;}),child:Column(mainAxisAlignment:MainAxisAlignment.center,children:[
        PaydayCategoryIcon(name,size:26,bare:true),SizedBox(height:6),
        categoryLabel(context,name).trim().contains(' ')
         ?LText(name,category:true,textAlign:TextAlign.center,maxLines:2,style:TextStyle(fontSize:PaydayType.caption,fontWeight:FontWeight.w700,color:ink))
@@ -251,18 +252,19 @@ extension _Forms on _FinanceState {
      child:LText(details?'Hide note':'+ Note',style:TextStyle(fontWeight:FontWeight.w700))),
    ]),
    if(details)...[SizedBox(height:12),field(desc,'Description'),field(note,'Note (optional)'),field(bill,'Bill ID (optional)')],
-   if(type=='Expense'&&existing==null)...[
+   if(type=='Expense'&&existing==null&&prefill==null)...[
     SizedBox(height:8),
     contentCard(Column(children:[
      listRow(key:ValueKey('transaction-split'),leading:iconTile(Icons.call_split,size:36),title:rowTitle('Split this expense'),
-      subtitle:splits==null?'One receipt, several categories':splits!.map((p)=>'${categoryLabel(context,p.$1)} ${localizedWhole(p.$2,language)}').join(' · '),
+      subtitle:splits==null?'One receipt, several categories':splits!.map((p)=>'${categoryLabel(context,p.$1)} ${money(p.$2)}').join(' · '),
       trailing:PaydayAppIcon(Icons.chevron_right,size:18,color:muted),onTap:()async{
-       final total=amount(amt);if(total==null){inputError('Enter a positive amount.');return;}
+       final total=amount(amt);if(total==null){rebuild(()=>amountError='Enter a positive amount.');return;}
        final parts=await splitForm(categoriesFor('Expense'),total,category);
-       if(parts!=null)rebuild((){splits=parts;category=parts.first.$1;});
+       if(parts!=null&&c.mounted)rebuild((){splits=parts;category=parts.first.$1;keepAsQuickAdd=false;});
       }),
      Divider(height:1,color:line),
-     listRow(key:ValueKey('transaction-quick-add'),leading:iconTile(Icons.bolt_outlined,size:36),title:rowTitle('Save as quick add'),
+     if(splits!=null)TextButton(onPressed:()=>rebuild(()=>splits=null),child:LText('Remove split'))
+     else listRow(key:ValueKey('transaction-quick-add'),leading:iconTile(Icons.bolt_outlined,size:36),title:rowTitle('Save as quick add'),
       subtitle:'Shows on Home for one-tap entry',trailing:Switch(value:keepAsQuickAdd,onChanged:(v)=>rebuild(()=>keepAsQuickAdd=v)),
       onTap:()=>rebuild(()=>keepAsQuickAdd=!keepAsQuickAdd)),
     ])),
@@ -270,43 +272,42 @@ extension _Forms on _FinanceState {
    if(existing!=null)TextButton.icon(key:ValueKey('duplicate-transaction'),onPressed:()async{Navigator.pop(c);await transactionForm(null,copyFrom:existing);},
     icon:PaydayAppIcon(Icons.copy_outlined),label:LText('Duplicate as new (today)')),
    if(existing!=null)TextButton(onPressed:()async{Navigator.pop(c);await deleteTransactionWithUndo(val(existing,'id'));},child:LText('Delete transaction',style:TextStyle(color:danger)))
-  ]),footer:(c,rebuild)=>FilledButton(
+  ])),footer:(c,rebuild)=>FilledButton(
    key:ValueKey('save-transaction'),style:FilledButton.styleFrom(minimumSize:Size.fromHeight(52)),
    onPressed:submitting?null:()async{
+    if(submitting)return;
     final cents=amount(amt);
-    if(cents==null){inputError('Enter a positive amount.');return;}
+    if(cents==null){rebuild(()=>amountError='Enter a positive amount.');return;}
     // Shown inside the sheet: a snackbar would sit behind the full-height sheet.
     if(category.isEmpty){rebuild(()=>categoryMissing=true);return;}
-    // An expense cannot be bigger than the money recorded for its month. This runs first, so the
-    // person never meets the per-wallet question below for a payment that is not allowed at all.
-    if(type=='Expense'){
-     if(checkingMoney)return;
-     checkingMoney=true;
-     try{if(!await ensureMonthHas(cents,date,existing:existing,wallet:walletSetup==null?null:wallet))return;}
-     finally{checkingMoney=false;}
-    }
+    if(splits!=null&&splits!.fold<int>(0,(n,p)=>n+p.$2)!=cents){rebuild((){splits=null;amountError='The amount changed. Split the expense again.';});return;}
+    if(splits!=null&&bill.text.trim().isNotEmpty){rebuild(()=>amountError='Remove the bill ID before splitting this expense.');return;}
+    // Lock the form through both asynchronous balance checks and the write.
+    FocusScope.of(c).unfocus();
+    rebuild(()=>submitting=true);
+    var completed=false;
+    try{
+    if(type=='Expense'&&!await ensureMonthHas(cents,date,existing:existing,wallet:walletSetup==null?null:wallet))return;
+    if(!c.mounted)return;
     if(walletSetup!=null&&(type=='Expense'||type=='Savings out')){
      final old=existing!=null&&(st(existing,'type')=='Expense'||st(existing,'type')=='Savings out')&&(st(existing,'account').isEmpty?'Cash':st(existing,'account'))==wallet?val(existing,'amount'):0;
      if(!await ensureWalletHas(wallet,cents,replacing:old))return;
     }
-    rebuild(()=>submitting=true);
-    if(splits!=null&&splits!.fold<int>(0,(n,p)=>n+p.$2)!=cents){rebuild((){submitting=false;splits=null;});inputError('The amount changed. Split the expense again.');return;}
-    final success=splits!=null?await execute(()async{
-      for(final p in splits!){
-       await store.saveTransaction(date:dayKey(date),type:'Expense',category:p.$1,amount:p.$2,description:desc.text.trim(),
-        note:note.text.trim().isEmpty?tr(context,'Split'):note.text.trim(),billId:'',account:walletSetup==null?null:wallet);
-      }
-     },saved:'Saved. {0} split across {1} categories.'.replaceAll('{0}',money(cents)).replaceAll('{1}','${splits!.length}')):await execute(()=>store.saveTransaction(
+    if(!c.mounted)return;
+    final success=splits!=null?await execute(()=>store.saveSplitExpense(date:dayKey(date),parts:splits!,total:cents,
+     description:desc.text.trim(),note:note.text.trim().isEmpty?tr(context,'Split'):note.text.trim(),account:walletSetup==null?null:wallet),
+     saved:'Saved. {0} split across {1} categories.'.replaceAll('{0}',money(cents)).replaceAll('{1}','${splits!.length}')):await execute(()=>store.saveTransaction(
       id:existing==null?null:val(existing,'id'),date:dayKey(date),
       type:type,category:category,amount:cents,
       description:desc.text.trim(),note:note.text.trim(),billId:bill.text.trim(),account:walletSetup==null?null:wallet),
       saved:existing!=null?'Changes saved.':type=='Savings out'?'Saved. ${money(cents)} moved to savings.':
        type=='Savings in'?'Saved. ${money(cents)} taken from savings.':'Saved. ${money(cents)} added to ${categoryLabel(context,category)}.');
-    if(c.mounted){if(success){Navigator.pop(c);}else{rebuild(()=>submitting=false);}}
+    completed=success;
+    if(c.mounted&&success)Navigator.pop(c);
     if(success&&walletSetup!=null)unawaited(store.setSetting(walletLastKey,wallet).catchError((_){}));
     if(success&&type=='Expense'){
      unawaited(store.setSetting(lastExpenseCategoryKey,category).catchError((_){}));
-     if(keepAsQuickAdd){
+     if(keepAsQuickAdd&&splits==null){
       final now=await store.snapshot();
       final qs=decodeQuickAdds(Ledger(now).setting(quickAddKey));
       final label=desc.text.trim().isEmpty?categoryLabel(context,category):desc.text.trim();
@@ -315,9 +316,16 @@ extension _Forms on _FinanceState {
      }
     }
     if(success&&type=='Expense') {
-      await warnIfBudgetCrossed(category,monthKey(date),cents,
-     existing!=null&&st(existing,'type')=='Expense'&&st(existing,'category')==category&&st(existing,'date').startsWith(monthKey(date))?val(existing,'amount'):0);
+      if(splits!=null){
+       final totals=<String,int>{};
+       for(final part in splits!){totals.update(part.$1,(n)=>n+part.$2,ifAbsent:()=>part.$2);}
+       for(final entry in totals.entries){await warnIfBudgetCrossed(entry.key,monthKey(date),entry.value,0);}
+      }else{
+       await warnIfBudgetCrossed(category,monthKey(date),cents,
+        existing!=null&&st(existing,'type')=='Expense'&&st(existing,'category')==category&&st(existing,'date').startsWith(monthKey(date))?val(existing,'amount'):0);
+      }
     }
+    }finally{if(c.mounted&&!completed)rebuild(()=>submitting=false);}
    },
    child:LText(submitting?'Saving…':existing!=null?'Save changes':
     type=='Expense'?'Save expense':type=='Income'?'Save income':type=='Savings out'?'Move to savings':'Take from savings'),

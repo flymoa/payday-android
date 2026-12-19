@@ -1,5 +1,7 @@
 // Display-only French and Arabic messages. Stored financial identifiers are never translated.
 const paydayTranslations=<String,List<String>>{
+ "Remove split":["Annuler la répartition","إلغاء التقسيم"],
+ "Remove the bill ID before splitting this expense.":["Retirez l’identifiant de facture avant de répartir cette dépense.","أزل معرّف الفاتورة قبل تقسيم هذه المصروفات."],
  "Start with an empty app?":["Repartir d’une application vide ?","هل تبدأ بتطبيق فارغ؟"],
  "Your current records cannot be opened on this phone. You need a backup file and its password to get them back.":["Vos données actuelles ne peuvent pas être ouvertes sur ce téléphone. Il faut un fichier de sauvegarde et son mot de passe pour les récupérer.","لا يمكن فتح بياناتك الحالية على هذا الهاتف. تحتاج إلى ملف النسخة وكلمة مروره لاسترجاعها."],
  "Start fresh":["Repartir à zéro","ابدأ من جديد"],
