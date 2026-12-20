@@ -229,7 +229,9 @@ extension _Forms on _FinanceState {
        side:BorderSide(color:name==category?jade:line,width:name==category?2:1),shape:RoundedRectangleBorder(borderRadius:BorderRadius.circular(PaydayRadius.lg))),
       onPressed:(){FocusScope.of(c).unfocus();rebuild((){category=name;categoryMissing=false;});},child:Column(mainAxisAlignment:MainAxisAlignment.center,children:[
        PaydayCategoryIcon(name,size:24,bare:true),SizedBox(height:4),
-       Flexible(child:LText(name,category:true,textAlign:TextAlign.center,maxLines:3,overflow:TextOverflow.ellipsis,style:TextStyle(fontSize:PaydayType.caption,fontWeight:FontWeight.w700,color:ink))),
+       Flexible(child:categoryLabel(context,name).trim().contains(RegExp(r'\s'))
+        ?LText(name,category:true,textAlign:TextAlign.center,maxLines:3,overflow:TextOverflow.ellipsis,style:TextStyle(fontSize:PaydayType.caption,fontWeight:FontWeight.w700,color:ink))
+        :FittedBox(fit:BoxFit.scaleDown,child:LText(name,category:true,textAlign:TextAlign.center,maxLines:1,softWrap:false,style:TextStyle(fontSize:PaydayType.caption,fontWeight:FontWeight.w700,color:ink)))),
       ])))))),
      if(!showAll&&hasMore)SizedBox(width:tileWidth,height:tileHeight,child:OutlinedButton(
       key:ValueKey('transaction-category-more'),style:OutlinedButton.styleFrom(padding:EdgeInsets.all(4),shape:RoundedRectangleBorder(borderRadius:BorderRadius.circular(PaydayRadius.lg))),
