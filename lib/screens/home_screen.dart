@@ -17,19 +17,19 @@ extension _HomeScreen on _FinanceState {
   final caution=isNear||ahead;
   final barColor=isOver?danger:isSpent?homeGreen:caution?warn:homeGreen;
   final noteColor=isOver?danger:caution?saffronText:null;
-  String w(int c)=>'${localizedWhole(c,language)} ${currencyLabel(currency,language)}';
+  String w(int c)=>'${localizedCompactAmount(c,language)} ${currencyLabel(currency,language)}';
   final left='${w(limit-spent)} left';
   final description=isOver?'Over by ${w(spent-limit)}':isUnbudgeted?'No budget set':isSpent?'Fully spent':
    isNear?'Near limit · $left':ahead?'Spending fast · $left':left;
   return listRow(key:ValueKey('home-category-$category'),onTap:onTap??()=>openCategoryRecords(category),
    leading:PaydayCategoryIcon(category,size:38),title:rowTitle(category,category:true),
    subtitle:description,subtitleColor:noteColor,subtitleBadge:isOver,
-   // Whole numbers keep the row to one calm line; cents are in Records.
-   amount:isUnbudgeted?localizedWhole(spent,language):'${localizedWhole(spent,language)} / ${localizedWhole(limit,language)}',amountColor:isOver?danger:muted,
+   // Keep compact whole numbers, but never hide fractional units.
+   amount:isUnbudgeted?localizedCompactAmount(spent,language):'${localizedCompactAmount(spent,language)} / ${localizedCompactAmount(limit,language)}',amountColor:isOver?danger:muted,
    progress:limit<=0?(spent>0?1.0:0.0):spent/limit,progressColor:barColor,
    trackColor:isOver?(isDark?PaydayColors.darkStatusOverTrack:PaydayColors.statusOverTrack):null);
  }
- /// Home budget row: name with its status on the right in colour, a 10-block bar below.
+ /// Home budget row: name and exact balance, with the shared progress component.
  Widget homeBudgetRow(String category,int spent,int limit){
   final status=categoryBudgetStatus(spent,limit);
   final isOver=status==CategoryBudgetStatus.overBudget;
@@ -40,12 +40,11 @@ extension _HomeScreen on _FinanceState {
   final caution=isNear||ahead;
   final barColor=isOver?danger:isSpent?homeGreen:caution?warn:homeGreen;
   final noteColor=isOver?danger:caution?saffronText:isSpent||isUnbudgeted?muted:jade;
-  String w(int c)=>'${localizedWhole(c,language)} ${currencyLabel(currency,language)}';
+  String w(int c)=>'${localizedCompactAmount(c,language)} ${currencyLabel(currency,language)}';
   final left='${w(limit-spent)} left';
   final description=isOver?'Over by ${w(spent-limit)}':isUnbudgeted?'No budget set':isSpent?'Fully spent':
    isNear?'Near limit · $left':ahead?'Spending fast · $left':left;
   final fraction=limit<=0?(spent>0?1.0:0.0):(spent/limit).clamp(0.0,1.0);
-  final filled=spent<=0?0:(fraction*10).round().clamp(1,10);
   return Material(key:ValueKey('home-category-$category'),color:Colors.transparent,child:InkWell(onTap:()=>openCategoryRecords(category),
    child:Padding(padding:EdgeInsetsDirectional.symmetric(horizontal:PaydaySpace.md,vertical:PaydaySpace.sm+2),child:Row(children:[
     PaydayCategoryIcon(category,size:36),SizedBox(width:PaydaySpace.md-2),
@@ -56,9 +55,7 @@ extension _HomeScreen on _FinanceState {
        style:TextStyle(fontSize:PaydayType.caption,fontWeight:FontWeight.w700,color:noteColor,fontFeatures:PaydayText.tabular))))),
      ]),
      SizedBox(height:PaydaySpace.sm-2),
-     ExcludeSemantics(child:Row(children:[for(var i=0;i<10;i++)...[if(i>0)SizedBox(width:2),
-      Expanded(child:Container(height:5,decoration:BoxDecoration(borderRadius:BorderRadius.circular(2),
-       color:i<filled?barColor:(isOver?(isDark?PaydayColors.darkStatusOverTrack:PaydayColors.statusOverTrack):line))))]])),
+     PaydayProgress(value:fraction.toDouble(),color:barColor,height:5,trackColor:isOver?(isDark?PaydayColors.darkStatusOverTrack:PaydayColors.statusOverTrack):line),
     ])),
    ]))));
  }
@@ -194,10 +191,13 @@ extension _HomeScreen on _FinanceState {
   final ts=monthTransactions(d),balance=monthlyBalance(d);
   final recent=recentActivityRows(list(d,'transactions'),DateTime.now());
   final categories=spendingCategories(d).where((c)=>budgetFor(d,month,st(c,'name'))>0||ts.any((t)=>st(t,'type')=='Expense'&&st(t,'category')==st(c,'name'))).toList();
+  // Show the categories needing attention first, then a short preview. All remain in Budgets.
+  int spentFor(RowData c)=>ts.where((t)=>st(t,'type')=='Expense'&&st(t,'category')==st(c,'name')).fold(0,(n,t)=>n+val(t,'amount'));
+  int rank(RowData c){final limit=budgetFor(d,month,st(c,'name')),spent=spentFor(c);return limit>0&&spent>limit?0:limit>0&&spent>=limit?1:limit<=0&&spent>0?2:3;}
+  final indexed=categories.indexed.toList()..sort((a,b){final priority=rank(a.$2).compareTo(rank(b.$2));return priority!=0?priority:a.$1.compareTo(b.$1);});
+  final preview=indexed.take(4).map((entry)=>entry.$2);
   // Section headers sit on the page, not in boxes; a loose gap above separates groups.
   Widget section(String title,String action,VoidCallback tap)=>Padding(padding:EdgeInsetsDirectional.fromSTEB(0,PaydaySpace.lg,0,0),child:Row(children:[
-   // Short primary-colour bar marks the start of each section.
-   Container(width:3,height:18,decoration:BoxDecoration(color:jade,borderRadius:BorderRadius.circular(2))),SizedBox(width:PaydaySpace.sm),
    Expanded(child:LText(title,style:TextStyle(fontFamily:'Bricolage',fontSize:PaydayType.sectionTitle,fontWeight:FontWeight.w800,color:ink))),TextButton(onPressed:tap,child:LText(action,style:TextStyle(fontWeight:FontWeight.w700)))]));
   const heroInk=paydaySand;
   final now=DateTime.now();
@@ -237,9 +237,6 @@ extension _HomeScreen on _FinanceState {
    // Hero: the one dominant object on Home. Flat royal blue in both themes. Tap for the details.
    Material(key:ValueKey('home-hero'),color:PaydayColors.hero,borderRadius:BorderRadius.circular(PaydayRadius.hero),clipBehavior:Clip.antiAlias,
     child:InkWell(onTap:()=>balanceDetails(balance,true),child:Stack(children:[
-     // Second colour: a soft saffron glow in the top corner.
-     PositionedDirectional(top:-70,end:-60,child:IgnorePointer(child:Container(width:200,height:200,decoration:BoxDecoration(shape:BoxShape.circle,
-      gradient:RadialGradient(colors:[PaydayColors.saffron.withValues(alpha:.38),PaydayColors.saffron.withValues(alpha:0)]))))),
      Padding(padding:EdgeInsetsDirectional.fromSTEB(PaydaySpace.lg+PaydaySpace.xs,PaydaySpace.lg+PaydaySpace.xs,PaydaySpace.lg+PaydaySpace.xs,PaydaySpace.lg+PaydaySpace.xs),
      child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
       Row(children:[Expanded(flex:3,child:LText('Safe to spend',maxLines:1,overflow:TextOverflow.ellipsis,style:TextStyle(color:PaydayColors.heroMuted,fontWeight:FontWeight.w700))),
@@ -262,16 +259,16 @@ extension _HomeScreen on _FinanceState {
        Flexible(child:LText('Over by ${whole(-safeNow)}',maxLines:1,overflow:TextOverflow.ellipsis,style:TextStyle(color:heroInk,fontWeight:FontWeight.w700))),
       ])),
       SizedBox(height:PaydaySpace.lg),
-      // How much of the month's money is already used (warning red once overspent).
-      // Grows from empty each time Home is shown; sand fading into saffron.
+      // Label the actual money-used ratio, not the budget or bill commitments.
+      LText('Money used: {0}%'.replaceAll('{0}','${(balance.usedFraction*100).round()}'),style:TextStyle(color:PaydayColors.heroMuted,fontSize:PaydayType.caption)),
+      SizedBox(height:PaydaySpace.xs),
       TweenAnimationBuilder<double>(key:ValueKey('home-usage-bar'),tween:Tween(begin:0,end:balance.usedFraction.clamp(0,1).toDouble()),
-       duration:Duration(milliseconds:900),curve:Curves.easeOutCubic,
+       duration:MediaQuery.disableAnimationsOf(context)?Duration.zero:const Duration(milliseconds:250),curve:Curves.easeOutCubic,
        builder:(_,v,__)=>ClipRRect(borderRadius:BorderRadius.circular(6),child:SizedBox(height:6,width:double.infinity,child:Stack(fit:StackFit.expand,children:[
         ColoredBox(color:heroInk.withValues(alpha:.18)),
         FractionallySizedBox(alignment:AlignmentDirectional.centerStart,widthFactor:v,child:DecoratedBox(decoration:BoxDecoration(
          borderRadius:BorderRadius.circular(6),
-         gradient:overspent?null:LinearGradient(begin:AlignmentDirectional.centerStart,end:AlignmentDirectional.centerEnd,colors:[heroInk,PaydayColors.saffron]),
-         color:overspent?PaydayColors.heroOver:null))),
+         color:overspent?PaydayColors.heroOver:heroInk))),
        ])))),
       SizedBox(height:PaydaySpace.lg),Row(crossAxisAlignment:CrossAxisAlignment.start,children:[
        heroFigure('Income',money(balance.income)),SizedBox(width:PaydaySpace.sm),
@@ -291,20 +288,21 @@ extension _HomeScreen on _FinanceState {
       padding:EdgeInsets.symmetric(horizontal:PaydaySpace.sm,vertical:PaydaySpace.sm),
       child:Row(mainAxisAlignment:MainAxisAlignment.center,children:[
        PaydayAppIcon(w=='Cash'?Icons.payments_outlined:Icons.account_balance_wallet_outlined,size:18,color:jade),SizedBox(width:PaydaySpace.xs+2),
-       Flexible(child:FittedBox(fit:BoxFit.scaleDown,child:LText(money(b[w]!),maxLines:1,
-        style:PaydayText.amount.copyWith(fontSize:PaydayType.body,color:b[w]!<0?danger:ink)))),
+       Flexible(child:Column(mainAxisSize:MainAxisSize.min,crossAxisAlignment:CrossAxisAlignment.start,children:[
+        LText(w,style:TextStyle(fontSize:PaydayType.caption,color:muted)),
+        FittedBox(fit:BoxFit.scaleDown,child:LText(money(b[w]!),maxLines:1,
+         style:PaydayText.amount.copyWith(fontSize:PaydayType.body,color:b[w]!<0?danger:ink))),
+       ])),
       ]))))));
     return Row(key:ValueKey('home-wallets'),children:[pill('Cash'),SizedBox(width:PaydaySpace.sm),pill('Bank')]);
    })),
-   section('Budgets','See all',()=>setState(()=>page=2)),
+   section('Budgets','See all',()=>setState((){page=2;subTab[2]=0;})),
    if(categories.isEmpty)PaydayEmpty(icon:Icons.pie_chart_outline,message:'No spending or category budgets for this month.')
    else groupedRows([
-    for(final c in categories)
-     homeBudgetRow(st(c,'name'),
-      ts.where((t)=>st(t,'type')=='Expense'&&st(t,'category')==st(c,'name')).fold(0,(n,t)=>n+val(t,'amount')),
-      budgetFor(d,month,st(c,'name'))),
+    for(final c in preview)
+     homeBudgetRow(st(c,'name'),spentFor(c),budgetFor(d,month,st(c,'name'))),
    ]),
-   section('Recent','See all',()=>setState(()=>page=1)),
+   section('Recent','See all',()=>setState((){page=1;subTab[1]=0;})),
    if(recent.isEmpty)PaydayEmpty(icon:Icons.receipt_long_outlined,message:'No activity today or yesterday.')
    else homeRecentTimeline(recent),
   ]);

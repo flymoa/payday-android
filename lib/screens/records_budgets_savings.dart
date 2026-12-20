@@ -64,7 +64,7 @@ extension _RecordsBudgetsSavings on _FinanceState {
    SizedBox(height:4),
    ...recordDays(ts,wallets:WalletSetup.decode(Ledger(d).setting(walletSetupKey))),
    if(ts.isEmpty)Padding(padding:EdgeInsets.only(top:10),child:PaydayEmpty(icon:Icons.receipt_long_outlined,message:all.isEmpty?
-    'Nothing yet this month. Tap + to add your first expense.':
+    (recordAllMonths?'No records yet. Tap + to add your first expense.':'Nothing yet this month. Tap + to add your first expense.'):
     'No matching entries. Change the search or type filter.')),
   ]);
  }
@@ -136,7 +136,7 @@ extension _RecordsBudgetsSavings on _FinanceState {
      final String? note;
      if(!current){note=null;}
      else if(empty){note=days==1?'Payday tomorrow':language=='ar'?'الراتب بعد ${arabicDays(days,after:true)}':'$days days to payday';}
-     else{note='About ${localizedWhole(perDay,language)} ${currencyLabel(currency,language)} a day until payday';}
+     else{note='About ${localizedWhole(perDay,language)} ${currencyLabel(currency,language)} a day within category budgets until payday';}
      return Padding(padding:EdgeInsets.only(top:PaydaySpace.md),child:Container(key:ValueKey('budget-left'),width:double.infinity,
       padding:EdgeInsets.all(PaydaySpace.md+2),
       decoration:BoxDecoration(color:tone.withValues(alpha:isDark?0.18:0.13),borderRadius:BorderRadius.circular(PaydayRadius.lg)),
@@ -147,7 +147,8 @@ extension _RecordsBudgetsSavings on _FinanceState {
        ]),
        SizedBox(height:PaydaySpace.xs),
        FittedBox(fit:BoxFit.scaleDown,alignment:AlignmentDirectional.centerStart,child:LText(money(left),key:ValueKey('budget-left-amount'),style:PaydayText.figure.copyWith(color:tone,fontSize:PaydayType.figure+4))),
-       if(note!=null)Padding(padding:EdgeInsets.only(top:PaydaySpace.sm),child:Container(
+       SizedBox(height:PaydaySpace.sm),LText('Unused category budgets, not your Safe to spend balance.',style:TextStyle(color:tone,fontSize:PaydayType.caption)),
+      if(note!=null)Padding(padding:EdgeInsets.only(top:PaydaySpace.sm),child:Container(
         padding:EdgeInsetsDirectional.fromSTEB(PaydaySpace.sm+2,3,PaydaySpace.sm+2,3),
         decoration:BoxDecoration(color:surface,borderRadius:BorderRadius.circular(PaydayRadius.sm)),
         child:LText(note,key:ValueKey('budget-left-note'),style:TextStyle(color:tone,fontSize:PaydayType.caption,fontWeight:FontWeight.w700)))),
@@ -160,7 +161,7 @@ extension _RecordsBudgetsSavings on _FinanceState {
    ])),
    budgetAlertBanner(d),
    if(categories.isEmpty)PaydayEmpty(icon:Icons.pie_chart_outline,message:'No spending or category budgets for this month.')
-   else groupedRows(separate:true,[for(final c in categories)Builder(builder:(_){
+   else groupedRows([for(final c in categories)Builder(builder:(_){
     final name=st(c,'name');
     final spent=ts.where((x)=>st(x,'type')=='Expense'&&st(x,'category')==name).fold(0,(n,x)=>n+val(x,'amount'));
     return homeCategory(name,spent,budgetFor(d,month,name),onTap:()=>budgetForm(d,name));

@@ -63,9 +63,17 @@ extension _V3Screens on _FinanceState {
 
  // ------------------------------------------------------------------ split
  /// Splits one receipt across categories. Returns the parts, or null when cancelled.
- Future<List<(String,int)>?> splitForm(List<String> cats,int total,String first)async{
-  final parts=<(String,TextEditingController)>[(first.isEmpty?cats.first:first,TextEditingController(text:inputNumber(total))),
-   (cats.firstWhere((x)=>x!=first,orElse:()=>cats.first),TextEditingController())];
+ Future<List<(String,int)>?> splitForm(List<String> cats,int total,String first,{List<(String,int)>? initialParts})async{
+  final firstCategory=cats.contains(first)?first:cats.first;
+  final parts=<(String,TextEditingController)>[
+   if(initialParts!=null&&initialParts.every((p)=>cats.contains(p.$1))&&
+    initialParts.fold<int>(0,(n,p)=>n+p.$2)==total)
+    for(final p in initialParts) (p.$1,TextEditingController(text:inputNumber(p.$2)))
+   else ...[
+    (firstCategory,TextEditingController(text:inputNumber(total))),
+    (cats.firstWhere((x)=>x!=firstCategory,orElse:()=>cats.first),TextEditingController()),
+   ],
+  ];
   List<(String,int)>? result;
   await sheet('Split expense',(c,rebuild){
    final sum=parts.fold<int>(0,(n,p)=>n+(evalAmountCents(p.$2.text)??0));
@@ -87,15 +95,20 @@ extension _V3Screens on _FinanceState {
       textAlign:TextAlign.end,onChanged:(_)=>rebuild((){}),decoration:const InputDecoration(isDense:true))),
      if(parts.length>2)IconButton(tooltip:tr(context,'Delete'),icon:PaydayAppIcon(Icons.close,size:18),onPressed:()=>rebuild(()=>parts.removeAt(i))),
     ])),
-    TextButton.icon(key:ValueKey('split-add-part'),onPressed:()=>rebuild(()=>parts.add((cats.first,TextEditingController(text:left>0?inputNumber(left):''))))
-     ,icon:PaydayAppIcon(Icons.add),label:LText('Add a part')),
    ]);
-  },footer:(c,rebuild)=>FilledButton(key:ValueKey('split-done'),onPressed:(){
+  },footer:(c,rebuild)=>OverflowBar(alignment:MainAxisAlignment.spaceBetween,spacing:8,overflowSpacing:8,children:[
+   TextButton.icon(key:ValueKey('split-add-part'),onPressed:()=>rebuild((){
+    final left=total-parts.fold<int>(0,(n,p)=>n+(evalAmountCents(p.$2.text)??0));
+    final next=cats.firstWhere((x)=>!parts.any((p)=>p.$1==x),orElse:()=>cats.first);
+    parts.add((next,TextEditingController(text:left>0?inputNumber(left):'')));
+   }),icon:PaydayAppIcon(Icons.add),label:LText('Add a part')),
+   FilledButton(key:ValueKey('split-done'),style:FilledButton.styleFrom(minimumSize:Size(112,48)),onPressed:(){
    final values=[for(final p in parts)(p.$1,evalAmountCents(p.$2.text)??0)].where((p)=>p.$2>0).toList();
    if(values.fold<int>(0,(n,p)=>n+p.$2)!=total){inputError('The parts must add up to the total.');return;}
    if(values.length<2){inputError('Add at least two parts.');return;}
    result=values;Navigator.pop(c);
-  },child:LText('Done')));
+  },child:LText('Done')),
+  ]));
   return result;
  }
 

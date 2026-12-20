@@ -44,11 +44,14 @@ class OfflineStore {
   await d.execute('CREATE INDEX IF NOT EXISTS ix_allocations_goal ON allocations(goal_id)');
   await d.execute('CREATE INDEX IF NOT EXISTS ix_allocations_month ON allocations(month)');
  }
+ /// Only for a lost database key: keeps the unreadable file and lets a new database be created.
+ Future<void> setAsideUnreadableDatabase()async=>setAsideDatabase(await databaseFile());
+ static Future<String> databaseFile()async=>path.join(await getDatabasesPath(),'payday_local_v1.db');
+ static Future<String> databaseKey()async=>DatabaseKey.obtain(await databaseFile());
  Future<Database> get db async {
   if (_database!=null) return _database!;
-  final root = await getDatabasesPath();
-  final file=path.join(root,'payday_local_v1.db');
-  final key=await DatabaseKey.obtain();
+  final file=await databaseFile();
+  final key=await DatabaseKey.obtain(file);
   String? password=key;
   try{
    await encryptDatabaseIfNeeded(file,key);
@@ -153,6 +156,27 @@ class OfflineStore {
    if(future&&oldDate!=date)throw ArgumentError('Choose a valid payment date, not a future date.');
    await _requireOpenMonths(txn,dates);
    if(id==null){await txn.insert('transactions',values);}else{await txn.update('transactions',values,where:'id=?',whereArgs:[id]);}
+  });
+ }
+ /// A split receipt is one logical write. Never leave a partly saved receipt.
+ Future<void> saveSplitExpense({required String date,required List<(String,int)> parts,
+  required int total,required String description,required String note,String? account}) async {
+  final entries=List<(String,int)>.of(parts);
+  final parsed=DateTime.tryParse(date);
+  if(parsed==null||date.length!=10||parsed.year<2000||dayKey(parsed)!=date||
+     DateTime(parsed.year,parsed.month,parsed.day).isAfter(DateTime.now())){
+   throw ArgumentError('Choose a valid payment date, not a future date.');
+  }
+  if(account!=null&&!walletNames.contains(account))throw ArgumentError('Invalid entry');
+  if(entries.length<2||!validMoney(total)||
+     entries.any((p)=>p.$1.trim().isEmpty||!validMoney(p.$2))||
+     entries.fold<int>(0,(sum,p)=>sum+p.$2)!=total)throw ArgumentError('Invalid entry');
+  await (await db).transaction((txn) async {
+   await _requireOpenMonths(txn,[date]);
+   for(final part in entries){
+    await txn.insert('transactions',{'date':date,'type':'Expense','category':part.$1,
+     'amount':part.$2,'description':description,'note':note,'bill_id':'','account':?account});
+   }
   });
  }
  Future<void> removeTransaction(int id) async {

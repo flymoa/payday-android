@@ -79,8 +79,8 @@ extension _ReportsScreen on _FinanceState {
    if(v<=0||top<=0)return surface;
    final level=v/top;
    if(level>.66)return jade;
-   if(level>.33)return isDark?const Color(0xff2B3F6E):const Color(0xffB7D0F0);
-   return isDark?PaydayColors.darkIconDisc:PaydayColors.mintTint;
+   if(level>.33)return isDark?PaydayColors.darkIconDisc:const Color(0xffB7D0F0);
+   return isDark?PaydayColors.darkSurfaceHigh:PaydayColors.mintTint;
   }
   final rows=day==null?<RowData>[]:monthTransactions(d).where((t)=>st(t,'date')==dayKey(DateTime(first.year,first.month,day))).toList();
   return Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
@@ -92,14 +92,26 @@ extension _ReportsScreen on _FinanceState {
       for(var i=0;i<blanks;i++)const SizedBox.shrink(),
       for(var n=1;n<=days;n++)Builder(builder:(_){
        final v=spent[n]??0,bg=shade(v),strong=bg==jade;
-       return Material(key:ValueKey('calendar-day-$n'),color:bg,shape:RoundedRectangleBorder(borderRadius:BorderRadius.circular(12),
-         side:BorderSide(color:paydays.contains(n)?paydaySaffron:(n==day?ink:line),width:paydays.contains(n)||n==day?2:1)),
-        child:InkWell(borderRadius:BorderRadius.circular(12),onTap:()=>setState(()=>calendarDay=DateTime(first.year,first.month,n)),
-         child:Center(child:Text('$n',style:TextStyle(fontWeight:FontWeight.w700,fontSize:13,color:strong?(isDark?PaydayColors.ink:paydaySand):ink)))));
+       final salaryDay=paydays.contains(n),isSelected=n==day;
+       final date=DateTime(first.year,first.month,n);
+       void select()=>setState(()=>calendarDay=date);
+       final label='${localizedLongDay(date,language)} · ${tr(context,'Spent {0}').replaceAll('{0}',money(v))}${salaryDay?' · ${tr(context,'Salary day')}':''}';
+       return Semantics(label:label,button:true,selected:isSelected,excludeSemantics:true,onTap:select,
+        child:Material(key:ValueKey('calendar-day-$n'),color:bg,shape:RoundedRectangleBorder(borderRadius:BorderRadius.circular(12),
+         side:BorderSide(color:isSelected?(strong?(isDark?PaydayColors.ink:paydaySand):ink):line,width:isSelected?2:1)),
+        child:InkWell(borderRadius:BorderRadius.circular(12),onTap:select,
+         child:Stack(alignment:Alignment.center,children:[
+          Center(child:Text('$n',style:TextStyle(fontWeight:FontWeight.w700,fontSize:13,color:strong?(isDark?PaydayColors.ink:paydaySand):ink))),
+          if(salaryDay)PositionedDirectional(end:3,top:3,child:Container(width:6,height:6,decoration:BoxDecoration(color:paydaySaffron,shape:BoxShape.circle,border:Border.all(color:strong?(isDark?PaydayColors.ink:paydaySand):ink,width:.5)))),
+         ]))));
       }),
      ]),
     SizedBox(height:PaydaySpace.sm),
-    LText('Darker day = more spent · ring = payday',style:TextStyle(fontSize:PaydayType.caption,color:muted)),
+    Wrap(spacing:PaydaySpace.sm,runSpacing:PaydaySpace.xs,crossAxisAlignment:WrapCrossAlignment.center,children:[
+     LText('Spending: low to high',style:TextStyle(fontSize:PaydayType.caption,color:muted)),
+     for(final level in [0.0,.2,.5,1.0])Container(width:16,height:12,decoration:BoxDecoration(color:shade(top>0?(top*level).ceil():0),borderRadius:BorderRadius.circular(3),border:Border.all(color:line))),
+    ]),
+    SizedBox(height:4),LText('Dot = payday · outline = selected day',style:TextStyle(fontSize:PaydayType.caption,color:muted)),
    ]))),
    if(day!=null)...[
     Padding(padding:EdgeInsets.only(top:PaydaySpace.lg,bottom:PaydaySpace.sm),
@@ -132,14 +144,15 @@ extension _ReportsScreen on _FinanceState {
   String change(String cat,int now){
    final before=prev[cat]??0;
    if(before==0)return now>0?'New this month':'';
-   final pct=((now-before)*100/before).round();
+   final pct=roundedPercent(now-before,before);
    if(pct.abs()<3)return 'Same as last month';
    return pct>0?'+{0}% vs last month'.replaceAll('{0}','$pct'):'{0}% vs last month'.replaceAll('{0}','$pct');
   }
-  final biggestRise=cats.where((e)=>(prev[e.key]??0)>0).map((e)=>MapEntry(e.key,(e.value-prev[e.key]!)*100~/prev[e.key]!)).where((e)=>e.value>=10).toList()
+  final biggestRise=cats.where((e)=>(prev[e.key]??0)>0).map((e)=>MapEntry(e.key,roundedPercent(e.value-prev[e.key]!,prev[e.key]!))).where((e)=>e.value>=10).toList()
    ..sort((a,b)=>b.value.compareTo(a.value));
   return Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
    toggle,SizedBox(height:12),
+   if(key==monthKey(DateTime.now()))Padding(padding:EdgeInsets.only(bottom:PaydaySpace.sm),child:LText('Current month to date compared with the full previous month.',style:TextStyle(color:muted,fontSize:PaydayType.caption))),
    contentCard(Padding(padding:EdgeInsets.all(PaydaySpace.lg),child:Column(children:[
     Builder(builder:(_){
      final sliceNames=[...shown.map((e)=>e.key),if(rest>0)'Other'];
@@ -152,16 +165,16 @@ extension _ReportsScreen on _FinanceState {
         CustomPaint(key:ValueKey('reports-donut'),size:const Size(200,200),
          painter:_DonutPainter(slices,palette,isDark?PaydayColors.darkSurfaceHigh:PaydayColors.surfaceHigh,selected:sel,t:t.clamp(0,1).toDouble())),
         // The centre swaps between the month total and the tapped category.
-        AnimatedSwitcher(duration:const Duration(milliseconds:220),
+        AnimatedSwitcher(duration:MediaQuery.disableAnimationsOf(context)?Duration.zero:const Duration(milliseconds:220),
          transitionBuilder:(w,a)=>FadeTransition(opacity:a,child:ScaleTransition(scale:Tween(begin:.85,end:1.0).animate(a),child:w)),
          child:SizedBox(key:ValueKey('centre-$sel'),width:120,child:sel==null?Column(mainAxisSize:MainAxisSize.min,children:[
-          FittedBox(child:Text(localizedWhole(total,language),style:TextStyle(fontFamily:'Bricolage',fontSize:26,fontWeight:FontWeight.w800,color:ink))),
+          FittedBox(child:Text(localizedCompactAmount(total,language),style:TextStyle(fontFamily:'Bricolage',fontSize:26,fontWeight:FontWeight.w800,color:ink))),
           LText('{0} spent'.replaceAll('{0}',currencyLabel(currency,language)),textAlign:TextAlign.center,style:TextStyle(fontSize:12,fontWeight:FontWeight.w700,color:muted)),
          ]):Column(key:ValueKey('reports-slice-detail'),mainAxisSize:MainAxisSize.min,children:[
           Container(width:10,height:10,decoration:BoxDecoration(color:palette[sel%palette.length],shape:BoxShape.circle)),SizedBox(height:4),
           LText(sliceNames[sel],category:true,maxLines:2,textAlign:TextAlign.center,style:TextStyle(fontSize:13,fontWeight:FontWeight.w800,color:ink)),
-          FittedBox(child:Text(localizedWhole(slices[sel],language),style:TextStyle(fontFamily:'Bricolage',fontSize:22,fontWeight:FontWeight.w800,color:ink))),
-          Text('${currencyLabel(currency,language)} · ${total==0?0:slices[sel]*100~/total}%',style:TextStyle(fontSize:12,fontWeight:FontWeight.w700,color:muted)),
+          FittedBox(child:Text(localizedCompactAmount(slices[sel],language),style:TextStyle(fontFamily:'Bricolage',fontSize:22,fontWeight:FontWeight.w800,color:ink))),
+          Text('${currencyLabel(currency,language)} · ${roundedPercent(slices[sel],total)}%',style:TextStyle(fontSize:12,fontWeight:FontWeight.w700,color:muted)),
          ]))),
        ]))));
     }),
@@ -183,7 +196,7 @@ extension _ReportsScreen on _FinanceState {
     for(var i=0;i<cats.length;i++)listRow(key:ValueKey('report-${cats[i].key}'),
      leading:Container(width:12,height:12,decoration:BoxDecoration(color:i<5?palette[i]:palette[5],borderRadius:BorderRadius.circular(4))),
      title:rowTitle(cats[i].key,category:true),
-     subtitle:'${total==0?0:cats[i].value*100~/total}% · ${tr(context,change(cats[i].key,cats[i].value))}',
+     subtitle:'${roundedPercent(cats[i].value,total)}% · ${tr(context,change(cats[i].key,cats[i].value))}',
      amount:money(cats[i].value),onTap:()=>categoryHistory(d,cats[i].key),
      trailing:Padding(padding:EdgeInsetsDirectional.only(start:4),child:PaydayAppIcon(Icons.chevron_right,size:18,color:muted))),
    ]),
