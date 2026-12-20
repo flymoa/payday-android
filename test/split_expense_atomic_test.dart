@@ -1,9 +1,17 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:payday_local/finance.dart';
+import 'package:payday_local/v3_logic.dart';
 import 'package:payday_local/offline_store.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
 void main() {
+  test('split budget amounts use category allocations and aggregate repeated categories', () {
+    expect(splitCategoryTotals([('Groceries', 6000), ('Transport', 4000)]),
+      {'Groceries': 6000, 'Transport': 4000});
+    expect(splitCategoryTotals([('Groceries', 2000), ('Transport', 4000), ('Groceries', 4000)]),
+      {'Groceries': 6000, 'Transport': 4000});
+  });
+
   sqfliteFfiInit();
   late Database db;
   late OfflineStore store;

@@ -1,6 +1,15 @@
 import 'dart:convert';
 import 'finance.dart';
 
+/// Aggregate split amounts once per category for previews and budget warnings.
+Map<String,int> splitCategoryTotals(Iterable<(String,int)> parts) {
+  final totals=<String,int>{};
+  for(final part in parts){
+    totals.update(part.$1,(n)=>n+part.$2,ifAbsent:()=>part.$2);
+  }
+  return totals;
+}
+
 /// Amount typed as a small sum, e.g. "85+40" or "3x12,50". Returns cents, or null when
 /// the text is not a valid positive amount. Plain numbers go through [parseMoneyCents].
 int? evalAmountCents(String input) {

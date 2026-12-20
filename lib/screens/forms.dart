@@ -191,12 +191,20 @@ extension _Forms on _FinanceState {
    ]),
    SizedBox(height:10),
    if(type=='Expense'&&category.isNotEmpty)Builder(builder:(_){
-    final key=monthKey(date),limit=budgetFor(d,key,category),name=categoryLabel(context,category);
-    final spent=monthTransactionsFor(d,key).where((t)=>st(t,'type')=='Expense'&&st(t,'category')==category&&val(t,'id')!=(existing==null?-1:val(existing,'id'))).fold(0,(n,t)=>n+val(t,'amount'));
-    final typed=amount(amt)??0,left=limit-spent-typed;
-    final label=limit<=0?'No budget set for $name':typed<=0?'${money(limit-spent)} left in $name':
-     left<0?'$name would be ${money(-left)} over':'${money(left)} left in $name after this';
-    return Padding(padding:EdgeInsets.only(top:4,bottom:14),child:PaydayTag(label,color:left<0&&limit>0?danger:null));
+    final key=monthKey(date),typed=amount(amt)??0;
+    final amounts=splits==null?{category:typed}:
+     splits!.fold<int>(0,(n,p)=>n+p.$2)==typed?splitCategoryTotals(splits!):<String,int>{};
+    return Column(children:[
+     for(final entry in amounts.entries)Builder(builder:(_){
+      final limit=budgetFor(d,key,entry.key),name=categoryLabel(context,entry.key);
+      final spent=monthTransactionsFor(d,key).where((t)=>st(t,'type')=='Expense'&&st(t,'category')==entry.key&&val(t,'id')!=(existing==null?-1:val(existing,'id'))).fold(0,(n,t)=>n+val(t,'amount'));
+      final left=limit-spent-entry.value;
+      final label=limit<=0?'No budget set for $name':entry.value<=0?'${money(limit-spent)} left in $name':
+       left<0?'$name would be ${money(-left)} over':'${money(left)} left in $name after this';
+      return Padding(padding:EdgeInsets.only(top:4,bottom:8),child:PaydayTag(label,color:left<0&&limit>0?danger:null));
+     }),
+     if(amounts.isNotEmpty)SizedBox(height:6),
+    ]);
    }),
    Align(alignment:AlignmentDirectional.centerStart,child:LText('Category',style:TextStyle(fontWeight:FontWeight.w700,fontSize:14,color:muted))),
    if(categoryMissing&&category.isEmpty)Align(alignment:AlignmentDirectional.centerStart,child:Padding(padding:EdgeInsets.only(top:4),
@@ -259,7 +267,7 @@ extension _Forms on _FinanceState {
       subtitle:splits==null?'One receipt, several categories':splits!.map((p)=>'${categoryLabel(context,p.$1)} ${money(p.$2)}').join(' · '),
       trailing:PaydayAppIcon(Icons.chevron_right,size:18,color:muted),onTap:()async{
        final total=amount(amt);if(total==null){rebuild(()=>amountError='Enter a positive amount.');return;}
-       final parts=await splitForm(categoriesFor('Expense'),total,category);
+       final parts=await splitForm(categoriesFor('Expense'),total,category,initialParts:splits);
        if(parts!=null&&c.mounted)rebuild((){splits=parts;category=parts.first.$1;keepAsQuickAdd=false;});
       }),
      Divider(height:1,color:line),
@@ -317,9 +325,7 @@ extension _Forms on _FinanceState {
     }
     if(success&&type=='Expense') {
       if(splits!=null){
-       final totals=<String,int>{};
-       for(final part in splits!){totals.update(part.$1,(n)=>n+part.$2,ifAbsent:()=>part.$2);}
-       for(final entry in totals.entries){await warnIfBudgetCrossed(entry.key,monthKey(date),entry.value,0);}
+       for(final entry in splitCategoryTotals(splits!).entries){await warnIfBudgetCrossed(entry.key,monthKey(date),entry.value,0);}
       }else{
        await warnIfBudgetCrossed(category,monthKey(date),cents,
         existing!=null&&st(existing,'type')=='Expense'&&st(existing,'category')==category&&st(existing,'date').startsWith(monthKey(date))?val(existing,'amount'):0);
