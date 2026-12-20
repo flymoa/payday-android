@@ -34,3 +34,17 @@ List<String> transactionCategories({required String type,
  return values.toList();
 }
 
+
+/// Keep a preferred category first for the lifetime of a form. Selection is
+/// deliberately not an input: tapping a category must not move the targets.
+List<String> orderedTransactionCategories(Iterable<String> categories,{String? anchor}){
+ final values=categories.toList();
+ return <String>{if(anchor!=null&&values.contains(anchor))anchor,...values}.toList();
+}
+
+/// Allow larger labels and narrow phones to use fewer columns.
+int transactionCategoryColumns(double availableWidth,double textScale){
+ if(availableWidth<240||textScale>=1.5)return 2;
+ if(availableWidth<320||textScale>1.15)return 3;
+ return 4;
+}
