@@ -580,7 +580,7 @@ class _FinanceState extends State<FinanceScreen> with WidgetsBindingObserver{
     default:screen=home(d);
    }
    // The month switcher shows where the content depends on the month; on Year it steps by year.
-   final showMonth=page==1||page==2&&tab!=2;
+   final showMonth=(page==1&&!(tab==0&&recordAllMonths))||page==2&&tab!=2;
    return SafeArea(child:ListView(key:ValueKey('page-$page-tab-$tab'),padding:EdgeInsetsDirectional.fromSTEB(16,4,16,100),children:[
     if(page!=0)subTabs(),if(showMonth)...[navMonth(year:page==1&&tab==2&&reportYear),SizedBox(height:12)],screen]));
   }),

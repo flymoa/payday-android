@@ -14,6 +14,8 @@ int billOutstanding(int total, int payments) => (total-payments).clamp(0,total);
 int savingsPool({required int opening,required int transferredOut,required int transferredIn,required int confirmedExtra}) => opening+transferredOut-transferredIn+confirmedExtra;
 int availableAllocation(int pool,int allocated) => pool-allocated;
 int remainingBudget(int budget,int spent) => budget-spent;
+/// One percentage policy across reports and review. No changes to stored money.
+int roundedPercent(int part,int total)=>total==0?0:(part*100/total).round();
 /// The due month is only a usable saving month when at least half of it is
 /// left: money wanted on the 1st cannot be set aside during that month.
 bool dueMonthCounts(DateTime due)=>due.day>=15;

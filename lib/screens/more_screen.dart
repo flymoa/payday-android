@@ -17,7 +17,7 @@ extension _MoreScreen on _FinanceState {
      child:Padding(padding:EdgeInsets.symmetric(vertical:6),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
      Row(children:[Expanded(child:LText(categoryLabel(context,c),style:TextStyle(fontWeight:FontWeight.w700))),SizedBox(width:8),
       Flexible(child:FittedBox(fit:BoxFit.scaleDown,alignment:AlignmentDirectional.centerEnd,
-       child:LText('${plain(spent)} · ${(share*100).round()}%',style:TextStyle(fontWeight:FontWeight.w700))))]),
+       child:LText('${plain(spent)} · ${roundedPercent(spent,total)}%',style:TextStyle(fontWeight:FontWeight.w700))))]),
      SizedBox(height:5),
      PaydayProgress(value:share),
      SizedBox(height:3),LText(change,style:TextStyle(color:changeColor,fontSize:PaydayType.caption,fontWeight:FontWeight.w700)),
