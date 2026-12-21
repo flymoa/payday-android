@@ -12,9 +12,9 @@ class HomeWidgetText {
 /// The amount is shown only when the user opted in and App lock is off,
 /// because a home-screen widget is visible without unlocking Payday.
 HomeWidgetText homeWidgetText({required bool showAmount,required bool appLock,required String safeToSpend,
- required String Function(String) translate}){
+ bool onHand=false,required String Function(String) translate}){
  if(!showAmount||appLock)return HomeWidgetText('Payday',translate('Tap to open'));
- return HomeWidgetText(translate('Safe to spend'),safeToSpend);
+ return HomeWidgetText(translate(onHand?'On hand · commitments not deducted':'Safe to spend'),safeToSpend);
 }
 
 Future<void> pushHomeWidget(HomeWidgetText text)async{
