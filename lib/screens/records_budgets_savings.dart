@@ -16,7 +16,7 @@ extension _RecordsBudgetsSavings on _FinanceState {
      Text(st(t,'description').isEmpty?categoryLabel(context,category):st(t,'description'),
       maxLines:2,overflow:TextOverflow.ellipsis,style:TextStyle(fontWeight:FontWeight.w700,color:ink)),
      SizedBox(height:2),
-     LText('${categoryLabel(context,category)} · ${!showWallet||walletOf(t).isEmpty?tr(context,type):tr(context,walletOf(t))}',maxLines:2,overflow:TextOverflow.ellipsis,
+     LText('${categoryLabel(context,category)}${!showWallet||walletOf(t).isEmpty?' · ${tr(context,type)}':walletOf(t)}',maxLines:2,overflow:TextOverflow.ellipsis,
       style:TextStyle(fontSize:PaydayType.caption,color:muted)),
     ])),SizedBox(width:8),
     ConstrainedBox(constraints:BoxConstraints(maxWidth:box.maxWidth*.4),
