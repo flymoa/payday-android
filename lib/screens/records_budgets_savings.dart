@@ -10,13 +10,13 @@ extension _RecordsBudgetsSavings on _FinanceState {
   final incoming=type=='Income'||type=='Savings in'||type==kridiIn;
   return Material(color:Colors.transparent,child:InkWell(onTap:()=>transactionForm(t),
    // The amount may use up to 40% of the row itself (not of the screen), then shrinks.
-   child:Padding(padding:EdgeInsets.symmetric(horizontal:PaydaySpace.md+2,vertical:PaydaySpace.md),child:LayoutBuilder(builder:(context,box)=>Row(children:[
-    PaydayCategoryIcon(category,size:40),SizedBox(width:12),
+   child:Padding(padding:EdgeInsets.symmetric(horizontal:PaydaySpace.md+2,vertical:PaydaySpace.sm),child:LayoutBuilder(builder:(context,box)=>Row(children:[
+    PaydayCategoryIcon(category,size:36),SizedBox(width:12),
     Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
      Text(st(t,'description').isEmpty?categoryLabel(context,category):st(t,'description'),
       maxLines:2,overflow:TextOverflow.ellipsis,style:TextStyle(fontWeight:FontWeight.w700,color:ink)),
-     SizedBox(height:3),
-     LText('${categoryLabel(context,category)}${walletOf(t).isEmpty?' · ${tr(context,type)}':walletOf(t)}',maxLines:2,overflow:TextOverflow.ellipsis,
+     SizedBox(height:2),
+     LText('${categoryLabel(context,category)} · ${!showWallet||walletOf(t).isEmpty?tr(context,type):tr(context,walletOf(t))}',maxLines:2,overflow:TextOverflow.ellipsis,
       style:TextStyle(fontSize:PaydayType.caption,color:muted)),
     ])),SizedBox(width:8),
     ConstrainedBox(constraints:BoxConstraints(maxWidth:box.maxWidth*.4),
