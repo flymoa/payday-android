@@ -25,4 +25,18 @@ void main(){
  test('empty expense configuration still has an expense category',(){
   expect(transactionCategories(type:'Expense',configured:[],history:[]),['Groceries']);
  });
+ test('category ordering is stable and ignores unavailable anchors',(){
+  const choices=['Housing','Groceries','Transport','Health'];
+  expect(orderedTransactionCategories(choices,anchor:'Transport'),['Transport','Housing','Groceries','Health']);
+  expect(orderedTransactionCategories(choices,anchor:'Removed'),choices);
+  expect(orderedTransactionCategories(choices),choices);
+  expect(orderedTransactionCategories(['Housing','Housing','Groceries'],anchor:'Housing'),['Housing','Groceries']);
+ });
+ test('category layout adapts to narrower screens and larger text',(){
+  expect(transactionCategoryColumns(360,1),4);
+  expect(transactionCategoryColumns(284,1),3);
+  expect(transactionCategoryColumns(360,1.25),3);
+  expect(transactionCategoryColumns(360,1.5),2);
+  expect(transactionCategoryColumns(220,1),2);
+ });
 }
