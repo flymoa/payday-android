@@ -330,8 +330,8 @@ void main() {
       expect(inSheet(find.text('Bills and other commitments are not deducted from this amount.')), findsOneWidget);
     });
 
-    testWidgets('Kridi movements reconcile with the available total in either direction', (t) async {
-      for (final entry in [(kridiOut, 10000, '−100,00 DH', '4 900,00 DH'), (kridiIn, 10000, '+ 100,00 DH', '5 100,00 DH')]) {
+    for (final entry in [(kridiOut, 10000, '−100,00 DH', '4 900,00 DH'), (kridiIn, 10000, '+ 100,00 DH', '5 100,00 DH')]) {
+      testWidgets('Kridi ${entry.$1} reconciles with the available total', (t) async {
         final d = fixture(carry: 500000);
         d['transactions']!.add({'id': 9, 'date': '${monthKey(DateTime.now())}-02', 'type': entry.$1, 'category': 'Other', 'amount': entry.$2});
         await pumpHome(t, d);
@@ -339,10 +339,8 @@ void main() {
         expect(inSheet(find.text('Net Kridi movements')), findsOneWidget);
         expect(inSheet(find.text(entry.$3)), findsOneWidget);
         expect(inSheet(find.text(entry.$4)), findsNWidgets(2));
-        await t.binding.handlePopRoute();
-        await t.pumpAndSettle();
-      }
-    });
+      });
+    }
 
     testWidgets('income logged: the full breakdown comes back', (t) async {
       await pumpHome(t, fixture(income: true));
