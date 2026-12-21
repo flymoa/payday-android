@@ -255,6 +255,8 @@ void main() {
     testWidgets('only carried-in cash: what is on hand, ignoring bills, the plan and the buffer', (t) async {
       await pumpHome(t, fixture(carry: 500000, expense: 120000));
       expect(heroAmount(t), '3 800,00 DH');
+      expect(find.text('Money on hand'), findsOneWidget);
+      expect(find.byKey(const ValueKey('home-on-hand-warning')), findsOneWidget);
       expect(find.byKey(const ValueKey('home-overspent')), findsNothing);
     });
 
@@ -324,6 +326,22 @@ void main() {
       expect(inSheet(find.text('Carried from last month')), findsOneWidget);
       expect(inSheet(find.text('3 800,00 DH')), findsNWidgets(2), reason: 'Available and Safe to spend');
       expect(inSheet(find.text('Cash buffer')), findsNothing);
+      expect(inSheet(find.text('Money on hand')), findsNWidgets(2));
+      expect(inSheet(find.text('Bills and other commitments are not deducted from this amount.')), findsOneWidget);
+    });
+
+    testWidgets('Kridi movements reconcile with the available total in either direction', (t) async {
+      for (final entry in [(kridiOut, 10000, '−100,00 DH', '4 900,00 DH'), (kridiIn, 10000, '+ 100,00 DH', '5 100,00 DH')]) {
+        final d = fixture(carry: 500000);
+        d['transactions']!.add({'id': 9, 'date': '${monthKey(DateTime.now())}-02', 'type': entry.$1, 'category': 'Other', 'amount': entry.$2});
+        await pumpHome(t, d);
+        await openSheet(t);
+        expect(inSheet(find.text('Net Kridi movements')), findsOneWidget);
+        expect(inSheet(find.text(entry.$3)), findsOneWidget);
+        expect(inSheet(find.text(entry.$4)), findsNWidgets(2));
+        await t.binding.handlePopRoute();
+        await t.pumpAndSettle();
+      }
     });
 
     testWidgets('income logged: the full breakdown comes back', (t) async {

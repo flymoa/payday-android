@@ -119,6 +119,8 @@ extension _HomeScreen on _FinanceState {
   // is held back from it, so the sheet then lists no commitments that would contradict it.
   final safe=balance.safeToSpend;
   final holdsBack=balance.safeMode==SafeSpendMode.normal;
+  final onHand=balance.safeMode==SafeSpendMode.onHand;
+  final safeLabel=onHand?'Money on hand':'Safe to spend';
   Widget calculation(String label,int amount,{bool total=false})=>Padding(
    padding:EdgeInsets.symmetric(vertical:10),child:Row(
     crossAxisAlignment:CrossAxisAlignment.start,children:[
@@ -126,7 +128,7 @@ extension _HomeScreen on _FinanceState {
      SizedBox(width:12),Flexible(child:LText('${amount>0&&!total?'+ ':''}${money(amount)}',
       textAlign:TextAlign.end,style:TextStyle(fontWeight:total?FontWeight.w800:FontWeight.w600))),
     ]));
-  await sheet(showSafe?'Safe to spend':'Available this month',(c,rebuild)=>Column(
+  await sheet(showSafe?safeLabel:'Available this month',(c,rebuild)=>Column(
    crossAxisAlignment:CrossAxisAlignment.start,children:[
     LText(monthLabel(selected),style:TextStyle(color:muted)),
     SizedBox(height:12),
@@ -137,8 +139,12 @@ extension _HomeScreen on _FinanceState {
     calculation('Expenses recorded',-balance.expenses),
     calculation('Net savings transfers',-balance.savingsNet),
     calculation('Net reserve transfers',-balance.reserveNet),
+    if(balance.kridiNet!=0)calculation('Net Kridi movements',-balance.kridiNet),
     Divider(),calculation('Available this month',balance.available,total:true),
-    if(showSafe&&!holdsBack)calculation('Safe to spend',safe,total:true)
+    if(showSafe&&!holdsBack)...[
+     calculation(safeLabel,safe,total:true),
+     if(onHand)...[SizedBox(height:12),LText('Bills and other commitments are not deducted from this amount.')],
+    ]
     else if(showSafe)...[
      calculation('Unpaid bills, including overdue',-balance.unpaidBills),
      calculation('Savings goal still to fund',-balance.savingsGap),
@@ -169,9 +175,11 @@ extension _HomeScreen on _FinanceState {
    final d=await store.snapshot();
    final show=Ledger(d).setting(homeWidgetAmountKey)=='1';
    // Same rule as the Home hero: 0 until money has arrived this month.
-   final safe=Ledger(d).safeToSpendNow(DateTime.now());
+   final ledger=Ledger(d),now=DateTime.now();
+   final balance=ledger.monthlyBalance(ledger.activeMonth(now));
+   final safe=balance.safeToSpend;
    await pushHomeWidget(homeWidgetText(showAmount:show,appLock:widget.preferences.appLock||Ledger(d).setting('app_lock_enabled')=='1',
-    safeToSpend:money(safe),translate:(s)=>translateMessage(s,language)));
+    safeToSpend:money(safe),onHand:balance.safeMode==SafeSpendMode.onHand,translate:(s)=>translateMessage(s,language)));
   }catch(_){}
  }
  BackupReminder backupReminder(Map<String,List<RowData>> d){
@@ -239,7 +247,7 @@ extension _HomeScreen on _FinanceState {
     child:InkWell(onTap:()=>balanceDetails(balance,true),child:Stack(children:[
      Padding(padding:EdgeInsetsDirectional.fromSTEB(PaydaySpace.lg+PaydaySpace.xs,PaydaySpace.lg+PaydaySpace.xs,PaydaySpace.lg+PaydaySpace.xs,PaydaySpace.lg+PaydaySpace.xs),
      child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
-      Row(children:[Expanded(flex:3,child:LText('Safe to spend',maxLines:1,overflow:TextOverflow.ellipsis,style:TextStyle(color:PaydayColors.heroMuted,fontWeight:FontWeight.w700))),
+      Row(children:[Expanded(flex:3,child:LText(balance.safeMode==SafeSpendMode.onHand?'Money on hand':'Safe to spend',maxLines:1,overflow:TextOverflow.ellipsis,style:TextStyle(color:PaydayColors.heroMuted,fontWeight:FontWeight.w700))),
        SizedBox(width:PaydaySpace.sm),
        Expanded(flex:2,child:FittedBox(fit:BoxFit.scaleDown,alignment:AlignmentDirectional.centerEnd,child:LText(
         !current?monthLabel(selected):toPayday==1?'Payday tomorrow':language=='ar'?'الراتب بعد ${arabicDays(toPayday,after:true)}':'$toPayday days to payday',maxLines:1,
@@ -253,6 +261,9 @@ extension _HomeScreen on _FinanceState {
        // In Arabic the number reads first from the right, then درهم.
        textDirection:language=='ar'?TextDirection.rtl:TextDirection.ltr,
        style:heroTabular.copyWith(fontFamily:'Bricolage',fontSize:PaydayType.hero,height:1.05,fontWeight:FontWeight.w800,color:overspent?PaydayColors.heroOver:heroInk,letterSpacing:-1.5))),
+      if(balance.safeMode==SafeSpendMode.onHand)Padding(padding:EdgeInsets.only(top:PaydaySpace.sm),
+       child:LText('Bills and other commitments are not deducted from this amount.',key:ValueKey('home-on-hand-warning'),
+        style:TextStyle(color:heroInk,fontSize:PaydayType.caption))),
       // Overspent: say it in words too, so the minus sign is never the only signal.
       if(overspent)Padding(padding:EdgeInsets.only(top:PaydaySpace.xs),child:Row(key:ValueKey('home-overspent'),children:[
        PaydayAppIcon(Icons.info_outline,size:18,color:PaydayColors.heroOver),SizedBox(width:PaydaySpace.sm),

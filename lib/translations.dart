@@ -1,5 +1,9 @@
 // Display-only French and Arabic messages. Stored financial identifiers are never translated.
 const paydayTranslations=<String,List<String>>{
+ "Money on hand":["Argent disponible","المال المتوفر"],
+ "Bills and other commitments are not deducted from this amount.":["Les factures et autres engagements ne sont pas déduits de ce montant.","الفواتير والالتزامات الأخرى غير مخصومة من هذا المبلغ."],
+ "On hand · commitments not deducted":["Disponible · engagements non déduits","المتوفر · دون خصم الالتزامات"],
+ "Net Kridi movements":["Mouvements nets de kridi","صافي حركات الكريدي"],
  "Bill identifier (advanced)":["Identifiant de facture (avancé)","معرّف الفاتورة (متقدم)"],
  "No records yet. Tap + to add your first expense.":["Aucune opération. Touchez + pour ajouter votre première dépense.","لا توجد عمليات بعد. اضغط + لتسجيل أول مصروف."],
  "Dot = payday · outline = selected day":["Point = jour de paie · contour = jour sélectionné","النقطة = يوم الراتب · الإطار = اليوم المحدد"],
