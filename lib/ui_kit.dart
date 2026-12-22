@@ -85,9 +85,10 @@ class PaydayPill extends StatelessWidget {
 
 /// Friendly placeholder for a list with nothing in it yet.
 class PaydayEmpty extends StatelessWidget {
-  const PaydayEmpty({super.key, required this.icon, required this.message});
+  const PaydayEmpty({super.key, required this.icon, required this.message, this.illustration});
   final IconData icon;
   final String message;
+  final String? illustration;
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
@@ -95,6 +96,9 @@ class PaydayEmpty extends StatelessWidget {
     return SizedBox(width: double.infinity, child: Padding(
       padding: const EdgeInsets.symmetric(horizontal: PaydaySpace.xl, vertical: PaydaySpace.xl),
       child: Column(crossAxisAlignment: CrossAxisAlignment.center, mainAxisSize: MainAxisSize.min, children: [
+        if (illustration != null)
+          Image.asset(illustration!, width: 144, height: 144, fit: BoxFit.contain, excludeFromSemantics: true)
+        else
         Container(width: 48, height: 48,
           decoration: BoxDecoration(shape: BoxShape.circle, color: scheme.primary.withValues(alpha: .12)),
           child: Center(child: PaydayAppIcon(icon, size: 24, color: scheme.primary))),

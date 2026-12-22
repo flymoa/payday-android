@@ -63,7 +63,8 @@ extension _RecordsBudgetsSavings on _FinanceState {
       selected:recordType==type,onTap:()=>setState(()=>recordType=type))))])),
    SizedBox(height:4),
    ...recordDays(ts,wallets:WalletSetup.decode(Ledger(d).setting(walletSetupKey))),
-   if(ts.isEmpty)Padding(padding:EdgeInsets.only(top:10),child:PaydayEmpty(icon:Icons.receipt_long_outlined,message:all.isEmpty?
+   if(ts.isEmpty)Padding(padding:EdgeInsets.only(top:10),child:PaydayEmpty(icon:Icons.receipt_long_outlined,
+    illustration:all.isEmpty?'assets/illustrations/empty_records.png':null,message:all.isEmpty?
     (recordAllMonths?'No records yet. Tap + to add your first expense.':'Nothing yet this month. Tap + to add your first expense.'):
     'No matching entries. Change the search or type filter.')),
   ]);
