@@ -39,6 +39,9 @@ void main(){
    expect(b.usedFraction,b.fundsUsed/b.fundsReceived);
   }
  });
+ test('spending excludes transfers to savings and reserves',(){
+  expect(balance(income:100000,expenses:20000,savings:10000,reserves:5000).spentFraction,.2);
+ });
  testWidgets('Home usage reflects selected month and resets without its transactions',(tester)async{
   final now=DateTime.now();
   final previous=DateTime(now.year,now.month-1,1);

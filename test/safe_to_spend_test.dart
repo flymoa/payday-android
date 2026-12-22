@@ -229,7 +229,7 @@ void main() {
       final texts = heroTexts(t).where((s) => s.isNotEmpty).toList();
       expect(texts.first, 'Safe to spend');
       expect(texts, containsAll(['Income', 'Spent', 'Bills ahead']));
-      expect(texts.any((s)=>s.startsWith('Money used:')), isTrue, reason: 'explain the usage bar');
+      expect(texts.any((s)=>s.startsWith('Money spent:')), isTrue, reason: 'explain the usage bar');
       expect(texts.length, 10, reason: 'title, payday, amount, usage label, 3 labels, 3 values: $texts');
       // Bills ahead still shows the real 2 500,00 DH; income and spent are 0.
       expect(texts, contains('2 500,00 DH'));

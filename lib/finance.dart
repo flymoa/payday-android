@@ -245,6 +245,8 @@ class MonthlyBalance {
  /// Money released from savings/reserves is available to spend again.
  int get fundsReceived=>income+(carriedIn>0?carriedIn:0)+(savingsNet<0?-savingsNet:0)+(reserveNet<0?-reserveNet:0)+(kridiNet<0?-kridiNet:0);
  int get fundsUsed=>expenses+(carriedIn<0?-carriedIn:0)+(savingsNet>0?savingsNet:0)+(reserveNet>0?reserveNet:0)+(kridiNet>0?kridiNet:0);
+ double get spentFraction=>expenses<=0?0:fundsReceived<=0?1:
+  (expenses/fundsReceived).clamp(0,1).toDouble();
  double get usedFraction=>fundsUsed<=0?0:fundsReceived<=0?1:
   (fundsUsed/fundsReceived).clamp(0,1).toDouble();
  int get safe=>freeAfterPlan(income:income+carriedIn,expenses:expenses+reserveNet+kridiNet,

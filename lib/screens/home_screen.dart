@@ -270,10 +270,10 @@ extension _HomeScreen on _FinanceState {
        Flexible(child:LText('Over by ${whole(-safeNow)}',maxLines:1,overflow:TextOverflow.ellipsis,style:TextStyle(color:heroInk,fontWeight:FontWeight.w700))),
       ])),
       SizedBox(height:PaydaySpace.lg),
-      // Label the actual money-used ratio, not the budget or bill commitments.
-      LText('Money used: {0}%'.replaceAll('{0}','${(balance.usedFraction*100).round()}'),style:TextStyle(color:PaydayColors.heroMuted,fontSize:PaydayType.caption)),
+      // Show recorded expenses as a share of funds received, excluding transfers.
+      LText('Money spent: {0}%'.replaceAll('{0}','${(balance.spentFraction*100).round()}'),style:TextStyle(color:PaydayColors.heroMuted,fontSize:PaydayType.caption)),
       SizedBox(height:PaydaySpace.xs),
-      TweenAnimationBuilder<double>(key:ValueKey('home-usage-bar'),tween:Tween(begin:0,end:balance.usedFraction.clamp(0,1).toDouble()),
+      TweenAnimationBuilder<double>(key:ValueKey('home-usage-bar'),tween:Tween(begin:0,end:balance.spentFraction.clamp(0,1).toDouble()),
        duration:MediaQuery.disableAnimationsOf(context)?Duration.zero:const Duration(milliseconds:250),curve:Curves.easeOutCubic,
        builder:(_,v,__)=>ClipRRect(borderRadius:BorderRadius.circular(6),child:SizedBox(height:6,width:double.infinity,child:Stack(fit:StackFit.expand,children:[
         ColoredBox(color:heroInk.withValues(alpha:.18)),
@@ -296,12 +296,12 @@ extension _HomeScreen on _FinanceState {
     final b=walletBalances(setup,list(d,'transactions'),walletTransfersOf(d));
     Widget pill(String w)=>Expanded(child:Material(color:surface,shape:StadiumBorder(side:BorderSide(color:line)),clipBehavior:Clip.antiAlias,
      child:InkWell(onTap:()=>openTool(6),child:Semantics(label:tr(context,w=='Cash'?'Cash in hand':'In the bank'),child:Padding(
-      padding:EdgeInsets.symmetric(horizontal:PaydaySpace.sm,vertical:PaydaySpace.sm),
-      child:Row(mainAxisAlignment:MainAxisAlignment.center,children:[
-       PaydayAppIcon(w=='Cash'?Icons.payments_outlined:Icons.account_balance_wallet_outlined,size:18,color:jade),SizedBox(width:PaydaySpace.xs+2),
-       Flexible(child:Column(mainAxisSize:MainAxisSize.min,crossAxisAlignment:CrossAxisAlignment.start,children:[
+      padding:EdgeInsetsDirectional.symmetric(horizontal:PaydaySpace.md,vertical:PaydaySpace.sm),
+      child:Row(children:[
+       PaydayAppIcon(w=='Cash'?Icons.payments_outlined:Icons.account_balance_outlined,size:22,color:jade),SizedBox(width:PaydaySpace.sm),
+       Expanded(child:Column(mainAxisSize:MainAxisSize.min,crossAxisAlignment:CrossAxisAlignment.start,children:[
         LText(w,style:TextStyle(fontSize:PaydayType.caption,color:muted)),
-        FittedBox(fit:BoxFit.scaleDown,child:LText(money(b[w]!),maxLines:1,
+        FittedBox(fit:BoxFit.scaleDown,alignment:AlignmentDirectional.centerStart,child:LText(money(b[w]!),maxLines:1,
          style:PaydayText.amount.copyWith(fontSize:PaydayType.body,color:b[w]!<0?danger:ink))),
        ])),
       ]))))));
