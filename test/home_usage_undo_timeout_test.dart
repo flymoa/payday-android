@@ -1,3 +1,4 @@
+import 'navigation_test_helper.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:payday_local/main.dart';
@@ -74,7 +75,7 @@ void main(){
    await tester.pumpWidget(MaterialApp(theme:ThemeData(brightness:brightness),
     home:FinanceScreen(store:store,initialData:store.snapshot())));
    await tester.pumpAndSettle();
-   await tester.tap(find.text('Records').last);await tester.pumpAndSettle();
+   await navigateTo(tester, 1);await tester.pumpAndSettle();
    await tester.tap(find.text('Market'));await tester.pumpAndSettle();
    await tester.ensureVisible(find.text('Delete transaction'));
    await tester.tap(find.text('Delete transaction'));await tester.pumpAndSettle();

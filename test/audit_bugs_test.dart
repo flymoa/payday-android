@@ -1,3 +1,4 @@
+import 'navigation_test_helper.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:payday_local/finance.dart';
@@ -11,9 +12,9 @@ void main() {
     addTearDown(() => t.binding.setSurfaceSize(null));
     await t.pumpWidget(MaterialApp(home: FinanceScreen(initialData: Future.value(data))));
     await t.pumpAndSettle();
-    await t.tap(find.byKey(ValueKey('bottom-$page')));
+    await navigateTo(t, page);
     await t.pumpAndSettle();
-    await t.tap(find.byKey(ValueKey('subtab-$page-$tab')));
+    await navigateTo(t, page, tab);
     await t.pumpAndSettle();
   }
 
@@ -30,7 +31,7 @@ void main() {
     await t.pumpAndSettle();
     expect(label(t), '${year - 1}');
     // Back on the List tab the switcher is a month switcher again, still in the year chosen.
-    await t.tap(find.byKey(const ValueKey('subtab-1-0')));
+    await navigateTo(t, 1, 0);
     await t.pumpAndSettle();
     expect(find.byKey(const ValueKey('nav-month-previous')), findsOneWidget);
     expect(label(t), contains('${year - 1}'));
@@ -52,11 +53,11 @@ void main() {
     await t.pumpWidget(MaterialApp(home: FinanceScreen(initialData: Future.value(data))));
     await t.pumpAndSettle();
     // Browse to last month on Budgets, then open Goals.
-    await t.tap(find.byKey(const ValueKey('bottom-2')));
+    await navigateTo(t, 2);
     await t.pumpAndSettle();
     await t.tap(find.byKey(const ValueKey('nav-month-previous')));
     await t.pumpAndSettle();
-    await t.tap(find.byKey(const ValueKey('bottom-3')));
+    await navigateTo(t, 3);
     await t.pumpAndSettle();
     expect(find.text('Car'), findsOneWidget);
     expect(find.text('Eid'), findsOneWidget);

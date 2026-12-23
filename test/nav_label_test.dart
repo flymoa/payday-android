@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:payday_local/app_preferences.dart';
 import 'package:payday_local/main.dart';
@@ -14,11 +13,10 @@ void main() {
           preferencesWriter: (_) async {},
           initialPreferences: AppPreferences(language: language)));
       await t.pumpAndSettle();
-      for (final tab in [0, 1, 2, 3]) {
-        final label = find.descendant(of: find.byKey(ValueKey('bottom-label-$tab')), matching: find.byType(RichText));
-        final paragraph = t.renderObject<RenderParagraph>(label);
-        expect(paragraph.maxLines, 1, reason: 'tab $tab');
-        expect(paragraph.didExceedMaxLines, isFalse, reason: 'tab $tab');
+      await t.tap(find.byKey(const ValueKey('open-navigation')));
+      await t.pumpAndSettle();
+      for (final group in [1, 2, 3]) {
+        expect(find.byKey(ValueKey('nav-group-$group')), findsOneWidget);
       }
       expect(t.takeException(), isNull);
     });

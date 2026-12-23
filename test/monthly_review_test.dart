@@ -1,3 +1,4 @@
+import 'navigation_test_helper.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:payday_local/finance.dart';
@@ -31,8 +32,8 @@ void main(){
     'settings':[{'key':'buffer','value':'20000'}],
    };
    await tester.pumpWidget(MaterialApp(theme:ThemeData(brightness:brightness),home:FinanceScreen(initialData:Future.value(fixture))));
-   await tester.pumpAndSettle();await tester.tap(find.byKey(const ValueKey('bottom-1')));await tester.pumpAndSettle();
-   await tester.ensureVisible(find.byKey(const ValueKey('subtab-1-3')));await tester.pumpAndSettle();await tester.tap(find.byKey(const ValueKey('subtab-1-3')));await tester.pumpAndSettle();
+   await tester.pumpAndSettle();await navigateTo(tester, 1);await tester.pumpAndSettle();
+   await tester.pumpAndSettle();await navigateTo(tester, 1, 3);await tester.pumpAndSettle();
    expect(find.text('790,00 DH'),findsOneWidget);
    expect(find.text('Over budget'),findsOneWidget);
    expect(find.text('Spending without a category budget'),findsOneWidget);

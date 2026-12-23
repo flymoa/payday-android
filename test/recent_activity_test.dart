@@ -1,3 +1,4 @@
+import 'navigation_test_helper.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:payday_local/main.dart';
@@ -32,7 +33,7 @@ void main(){
    expect(find.byWidgetPredicate((w)=>w is PaydayCategoryIcon&&w.category=='Subscriptions'),findsOneWidget);
    final internet=find.text('Internet');
    expect(find.ancestor(of:internet,matching:find.byType(Card)),findsNothing);
-   await tester.tap(find.text('Records').last);await tester.pumpAndSettle();
+   await navigateTo(tester, 1);await tester.pumpAndSettle();
    final search=find.widgetWithText(TextField,'Search records');
    expect(tester.getSize(search).height,lessThanOrEqualTo(48));
    await tester.enterText(search,'Internet');await tester.pumpAndSettle();

@@ -1,3 +1,4 @@
+import 'navigation_test_helper.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
@@ -107,7 +108,7 @@ void main(){
   await store.setBudget(selected,'Transport',70000);
   await tester.pumpWidget(MaterialApp(home:FinanceScreen(store:_BudgetStore(db))));
   await tester.pumpAndSettle();
-  await tester.tap(find.text('Budgets').last);await tester.pumpAndSettle();
+  await navigateTo(tester, 2);await tester.pumpAndSettle();
   await tester.ensureVisible(find.text('Groceries'));await tester.pumpAndSettle();
   await tester.tap(find.text('Groceries'));await tester.pumpAndSettle();
   await tester.enterText(find.byType(TextField),'400');

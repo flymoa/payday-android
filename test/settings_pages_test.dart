@@ -1,3 +1,4 @@
+import 'navigation_test_helper.dart';
 import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -64,7 +65,7 @@ void main(){
   await tester.binding.handlePopRoute();await tester.pumpAndSettle();
   expect(find.text('Settings'),findsOneWidget);
   await tester.tap(find.byTooltip('Close settings'));await tester.pumpAndSettle();
-  await tester.tap(find.byKey(const ValueKey('bottom-2')));await tester.pumpAndSettle();
+  await navigateTo(tester, 2);await tester.pumpAndSettle();
   expect(find.text('Settings'),findsNothing);expect(find.text('About Payday'),findsNothing);
   expect(tester.takeException(),isNull);
  });
