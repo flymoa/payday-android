@@ -335,7 +335,7 @@ class _FinanceState extends State<FinanceScreen> with WidgetsBindingObserver{
   backgroundColor:surface,
   shape:const RoundedRectangleBorder(borderRadius:BorderRadius.horizontal(right:Radius.circular(22))),
   child:SafeArea(child:Column(children:[
-   Padding(padding:const EdgeInsetsDirectional.fromSTEB(20,24,20,20),child:Align(alignment:AlignmentDirectional.centerStart,child:const PaydayBrand(compact:true))),
+   Padding(padding:const EdgeInsetsDirectional.fromSTEB(20,24,20,20),child:Align(alignment:AlignmentDirectional.centerStart,child:FittedBox(fit:BoxFit.scaleDown,child:const PaydayBrand(compact:true)))),
    Expanded(child:ListView(padding:const EdgeInsets.symmetric(horizontal:12),children:[
     ListTile(key:const ValueKey('nav-home'),leading:PaydayAppIcon(Icons.space_dashboard_outlined),
      title:const LText('Home'),selected:page==0,selectedTileColor:jade.withValues(alpha:.12),
