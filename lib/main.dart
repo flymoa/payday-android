@@ -335,7 +335,7 @@ class _FinanceState extends State<FinanceScreen> with WidgetsBindingObserver{
   backgroundColor:surface,
   shape:const RoundedRectangleBorder(borderRadius:BorderRadius.horizontal(right:Radius.circular(22))),
   child:SafeArea(child:Column(children:[
-   Padding(padding:const EdgeInsetsDirectional.fromSTEB(20,24,20,20),child:Align(alignment:AlignmentDirectional.centerStart,child:FittedBox(fit:BoxFit.scaleDown,child:const PaydayBrand(compact:true)))),
+   Padding(padding:const EdgeInsets.symmetric(horizontal:20).copyWith(top:24,bottom:20),child:Align(alignment:Alignment.centerLeft,child:FittedBox(fit:BoxFit.scaleDown,child:const Directionality(textDirection:TextDirection.ltr,child:PaydayBrand(compact:true))))),
    Expanded(child:ListView(padding:const EdgeInsets.symmetric(horizontal:12),children:[
     ListTile(key:const ValueKey('nav-home'),leading:PaydayAppIcon(Icons.space_dashboard_outlined),
      title:const LText('Home'),selected:page==0,selectedTileColor:jade.withValues(alpha:.12),
@@ -563,7 +563,9 @@ class _FinanceState extends State<FinanceScreen> with WidgetsBindingObserver{
   drawer:Directionality.of(context)==TextDirection.ltr?navigationDrawer():null,
   endDrawer:Directionality.of(context)==TextDirection.rtl?navigationDrawer():null,
   drawerEdgeDragWidth:32,
-  appBar:AppBar(automaticallyImplyLeading:false,toolbarHeight:76,titleSpacing:16,
+  appBar:PreferredSize(preferredSize:const Size.fromHeight(76),child:Directionality(
+   textDirection:page==0?TextDirection.ltr:Directionality.of(context),
+   child:AppBar(automaticallyImplyLeading:false,toolbarHeight:76,titleSpacing:16,
    // Home carries the brand; each tab shows its own name, as on the design canvas.
    title:page==0?Semantics(button:true,label:tr(context,'Open menu'),child:InkWell(key:const ValueKey('open-navigation'),
     onTap:openNavigation,borderRadius:BorderRadius.circular(12),
@@ -572,7 +574,7 @@ class _FinanceState extends State<FinanceScreen> with WidgetsBindingObserver{
      style:TextStyle(fontFamily:'Bricolage',fontWeight:FontWeight.w800,fontSize:26,color:ink)),centerTitle:false,
    // Notifications, then Settings; the tools that were under More now live in the small tabs.
    actions:[alertsButton(),SizedBox(width:8),Padding(padding:EdgeInsetsDirectional.only(end:12),child:IconButton(key:ValueKey('home-settings-button'),tooltip:tr(context,'Open settings'),onPressed:openSettingsDrawer,
-     style:IconButton.styleFrom(backgroundColor:surface,side:BorderSide(color:line),fixedSize:Size(44,44)),icon:PaydayAppIcon(Icons.settings_outlined,size:22)))]),
+     style:IconButton.styleFrom(backgroundColor:surface,side:BorderSide(color:line),fixedSize:Size(44,44)),icon:PaydayAppIcon(Icons.settings_outlined,size:22)))]))),
   body:FutureBuilder<Map<String,List<RowData>>>(future:data,builder:(context,snap){
    if(snap.hasError) {
      return Center(child:Padding(padding:EdgeInsets.all(PaydaySpace.xl),child:Column(mainAxisSize:MainAxisSize.min,children:[
