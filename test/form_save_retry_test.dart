@@ -1,3 +1,4 @@
+import 'navigation_test_helper.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:payday_local/main.dart';
@@ -26,7 +27,7 @@ void main() {
     await tester.pumpWidget(MaterialApp(home: FinanceScreen(
       store: store, initialData: Future.value(<String, List<RowData>>{}))));
     await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const ValueKey('bottom-3')));
+    await navigateTo(tester, 3);
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('goal-new')));
     await tester.pumpAndSettle();

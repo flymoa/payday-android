@@ -1,3 +1,4 @@
+import 'navigation_test_helper.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
@@ -47,7 +48,7 @@ void main(){
    addTearDown(()=>tester.binding.setSurfaceSize(null));
    final store=UndoStore(db);
    await tester.pumpWidget(MaterialApp(theme:ThemeData(brightness:brightness),home:FinanceScreen(store:store,initialData:store.snapshot())));
-   await tester.pumpAndSettle();expect(tester.takeException(),isNull,reason:'Home');await tester.tap(find.text('Records').last);await tester.pumpAndSettle();expect(tester.takeException(),isNull,reason:'Records');
+   await tester.pumpAndSettle();expect(tester.takeException(),isNull,reason:'Home');await navigateTo(tester, 1);await tester.pumpAndSettle();expect(tester.takeException(),isNull,reason:'Records');
    await tester.tap(find.text('Market'));await tester.pumpAndSettle();expect(tester.takeException(),isNull,reason:'Edit form');
    await tester.ensureVisible(find.text('Delete transaction'));await tester.tap(find.text('Delete transaction'));await tester.pumpAndSettle();
    await tester.tap(find.text('Delete').last);

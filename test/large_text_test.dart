@@ -1,3 +1,4 @@
+import 'navigation_test_helper.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:payday_local/app_preferences.dart';
@@ -61,15 +62,10 @@ void main() {
           initialPreferences: AppPreferences(language: language)));
       await t.pumpAndSettle();
       for (final tab in [1, 2, 3]) {
-        final items = find.byKey(ValueKey('bottom-$tab'));
-        if (items.evaluate().isEmpty) continue;
-        await t.tap(items.first);
-        await t.pumpAndSettle();
-        if (problems.isNotEmpty) problems.add('  ^ on tab $tab');
+        await navigateTo(t, tab);
+        if (problems.isNotEmpty) problems.add('  ^ on page $tab');
       }
-      // Forms and the settings drawer at the same size.
-      await t.tap(find.byKey(const ValueKey('bottom-0')).first);
-      await t.pumpAndSettle();
+      await navigateTo(t, 0);
       await t.tap(find.byType(PaydayAddButton));
       await t.pumpAndSettle();
       if (problems.isNotEmpty) problems.add('  ^ in the transaction form');

@@ -1,3 +1,4 @@
+import 'navigation_test_helper.dart';
 import 'dart:async';
 import 'dart:convert';
 import 'package:flutter/material.dart';
@@ -61,8 +62,8 @@ void main(){
   await tester.pumpWidget(PaydayLocal(store:store));await tester.pumpAndSettle();
   await tester.dragFrom(const Offset(1,200),const Offset(280,0));await tester.pumpAndSettle();
   expect(find.text('Appearance'),findsNothing);
-  await tester.tap(find.byKey(const ValueKey('bottom-2')));await tester.pumpAndSettle();
-  await tester.tap(find.byKey(const ValueKey('subtab-2-1')));await tester.pumpAndSettle();
+  await navigateTo(tester, 2);await tester.pumpAndSettle();
+  await navigateTo(tester, 2, 1);await tester.pumpAndSettle();
   expect(find.text('Settings'),findsNothing);expect(find.byKey(const ValueKey('home-settings-button')),findsOneWidget);
   expect(find.byKey(const ValueKey('page-2-tab-1')),findsOneWidget);
   await tester.dragFrom(const Offset(1,200),const Offset(280,0));await tester.pumpAndSettle();

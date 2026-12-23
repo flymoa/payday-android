@@ -1,3 +1,4 @@
+import 'navigation_test_helper.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
@@ -64,7 +65,7 @@ void main(){
    for(final r in [row(prev,'Income plan',10000),row(prev,'Savings goal',2000)]){await db.insert('budgets',r);}
    final store=CopyStore(db);
    await tester.pumpWidget(MaterialApp(theme:ThemeData(brightness:brightness),home:FinanceScreen(store:store,initialData:store.snapshot())));
-   await tester.pumpAndSettle();await tester.tap(find.text('Budgets').last);await tester.pumpAndSettle();
+   await tester.pumpAndSettle();await navigateTo(tester, 2);await tester.pumpAndSettle();
    await tester.ensureVisible(find.text('Copy last month’s budget'));await tester.pumpAndSettle();
    await tester.tap(find.text('Copy last month’s budget'));await tester.pumpAndSettle();
    expect(find.text('Assigned after copy: 20,00 DH'),findsOneWidget);

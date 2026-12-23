@@ -132,37 +132,28 @@ void main() {
     expect(await fileIsPlainSqlite(real), isFalse, reason: 'app database must be encrypted');
   });
 
-  testWidgets('every tab and the monthly review open on a device', (t) async {
+  testWidgets('sidebar navigation and monthly review open on a device', (t) async {
     app.main();
     await openApp(t);
     await settle(t);
-    for (final tab in [1, 2, 3, 4, 0]) {
-      final item = find.byKey(ValueKey('bottom-$tab'));
-      if (item.evaluate().isEmpty) continue;
-      await t.tap(item.first);
-      await settle(t, seconds: 1);
-      expect(t.takeException(), isNull, reason: 'tab $tab');
-    }
-    final records = find.byKey(const ValueKey('bottom-1'));
-    await waitFor(t, records);
-    {
-      await t.tap(records.first);
-      await settle(t, seconds: 1);
-      await t.ensureVisible(find.byKey(const ValueKey('subtab-1-3')));
-      await settle(t, seconds: 1);
-      await t.tap(find.byKey(const ValueKey('subtab-1-3')));
-      await settle(t, seconds: 1);
-      await waitFor(t, find.text('Check before closing'));
-      expect(t.takeException(), isNull);
-    }
+    await t.tap(find.byKey(const ValueKey('open-navigation')));
+    await settle(t, seconds: 1);
+    await t.tap(find.byKey(const ValueKey('nav-group-1')));
+    await settle(t, seconds: 1);
+    await t.tap(find.byKey(const ValueKey('nav-1-3')));
+    await settle(t, seconds: 1);
+    await waitFor(t, find.text('Check before closing'));
+    await t.dragFrom(const Offset(1, 300), const Offset(250, 0));
+    await settle(t, seconds: 1);
+    await t.tap(find.byKey(const ValueKey('nav-home')));
+    await settle(t, seconds: 1);
+    expect(t.takeException(), isNull);
   });
 
   testWidgets('switching to French translates the app on a device', (t) async {
     app.main();
     await openApp(t);
     await settle(t);
-    await t.tap(find.byKey(const ValueKey('bottom-0')).first);
-    await settle(t, seconds: 1);
     await t.tap(find.byKey(const ValueKey('home-settings-button')));
     await settle(t, seconds: 2);
     await t.tap(find.byKey(const ValueKey('language-setting')));

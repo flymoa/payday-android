@@ -320,34 +320,44 @@ class _FinanceState extends State<FinanceScreen> with WidgetsBindingObserver{
   final t=at[tool]!;
   setState((){page=t[0];subTab[t[0]]=t[1];if(tool==2)reportYear=true;});
  }
- Widget subTabs(){
-  final labels=subTabLabels[page]!,current=subTab[page]??0;
-  final style=TextStyle(fontWeight:FontWeight.w700,fontSize:PaydayType.small);
-  final measureStyle=DefaultTextStyle.of(context).style.merge(Theme.of(context).textTheme.bodyMedium).merge(style);
-  const pad=14.0;
-  return Padding(padding:EdgeInsets.only(bottom:PaydaySpace.md),child:LayoutBuilder(builder:(context,box){
-   // Every tab keeps the same text size and is never cut: each is as wide as its own label,
-   // spare room is shared out evenly, and when the labels do not fit the row scrolls sideways.
-   final scaler=MediaQuery.textScalerOf(context);
-   final text=[for(final l in labels)(TextPainter(text:TextSpan(text:tr(context,l),style:measureStyle),maxLines:1,textDirection:Directionality.of(context),textScaler:scaler)..layout()).width];
-   final inner=box.maxWidth-PaydaySpace.xs*2;
-   // Roomy padding when it fits, tighter padding before falling back to scrolling.
-   final roomy=text.fold<double>(0,(a,b)=>a+b+pad*2)*1.06<=inner;
-   final widths=[for(final w in text)w+(roomy?pad*2:16)];
-   final total=widths.fold<double>(0,(a,b)=>a+b);
-   final fits=total*1.06<=inner;
-   Widget cell(int i,Widget child)=>fits?Expanded(flex:(widths[i]*10).round(),child:child):SizedBox(width:widths[i],child:child);
-   final row=Row(mainAxisSize:fits?MainAxisSize.max:MainAxisSize.min,children:[for(var i=0;i<labels.length;i++)cell(i,Semantics(selected:i==current,button:true,
-    child:Material(color:i==current?surface:Colors.transparent,borderRadius:BorderRadius.circular(PaydayRadius.pill),
-     child:InkWell(key:ValueKey('subtab-$page-$i'),borderRadius:BorderRadius.circular(PaydayRadius.pill),
-      onTap:()=>setState(()=>subTab[page]=i),
-      child:ConstrainedBox(constraints:const BoxConstraints(minHeight:44),child:Center(
-       child:LText(labels[i],maxLines:1,softWrap:false,textAlign:TextAlign.center,style:style.copyWith(color:i==current?ink:muted))))))))]);
-   return Container(padding:EdgeInsets.all(PaydaySpace.xs),
-    decoration:BoxDecoration(color:isDark?PaydayColors.darkSurfaceHigh:PaydayColors.surfaceHigh,borderRadius:BorderRadius.circular(PaydayRadius.pill)),
-    child:fits?row:SingleChildScrollView(scrollDirection:Axis.horizontal,child:row));
-  }));
+ // Keep navigation available from every main screen, including right-to-left locales.
+ void openNavigation(){
+  if(Directionality.of(context)==TextDirection.rtl){scaffoldKey.currentState?.openEndDrawer();}
+  else{scaffoldKey.currentState?.openDrawer();}
  }
+ void selectDestination(int destination,[int? tab]){
+  Navigator.of(context).pop();
+  setState((){page=destination;if(tab!=null)subTab[destination]=tab;});
+ }
+ Widget navigationDrawer()=>Drawer(
+  key:const ValueKey('navigation-drawer'),
+  width: minDrawerWidth(),
+  backgroundColor:surface,
+  shape:const RoundedRectangleBorder(borderRadius:BorderRadius.horizontal(right:Radius.circular(22))),
+  child:SafeArea(child:Column(children:[
+   Padding(padding:const EdgeInsetsDirectional.fromSTEB(20,24,20,20),child:Align(alignment:AlignmentDirectional.centerStart,child:FittedBox(fit:BoxFit.scaleDown,child:const PaydayBrand(compact:true)))),
+   Expanded(child:ListView(padding:const EdgeInsets.symmetric(horizontal:12),children:[
+    ListTile(key:const ValueKey('nav-home'),leading:PaydayAppIcon(Icons.space_dashboard_outlined),
+     title:const LText('Home'),selected:page==0,selectedTileColor:jade.withValues(alpha:.12),
+     shape:RoundedRectangleBorder(borderRadius:BorderRadius.circular(12)),onTap:()=>selectDestination(0)),
+    for(final group in [1,2,3])
+     ExpansionTile(key:ValueKey('nav-group-$group'),
+      initiallyExpanded:page==group,
+      leading:PaydayAppIcon([Icons.receipt_long_outlined,Icons.pie_chart_outline,Icons.savings_outlined][group-1]),
+      title:LText(['Records','Budgets','Money'][group-1],style:const TextStyle(fontWeight:FontWeight.w700)),
+      trailing:const SizedBox.shrink(),
+      shape:const Border(),collapsedShape:const Border(),
+      children:[for(var tab=0;tab<subTabLabels[group]!.length;tab++)
+       ListTile(key:ValueKey('nav-$group-$tab'),contentPadding:const EdgeInsetsDirectional.only(start:68,end:16),
+        minTileHeight:44,selected:page==group&&(subTab[group]??0)==tab,
+        title:LText(subTabLabels[group]![tab]),onTap:()=>selectDestination(group,tab))]),
+   ])),
+   const Divider(height:1),
+   ListTile(key:const ValueKey('nav-settings'),leading:PaydayAppIcon(Icons.settings_outlined),title:const LText('Settings'),
+    onTap:(){Navigator.of(context).pop();openSettingsDrawer();}),
+  ])),
+ );
+ double minDrawerWidth()=>MediaQuery.sizeOf(context).width*.74>320?320:MediaQuery.sizeOf(context).width*.74;
  final purchase=TextEditingController(text:'200');
  @override void initState(){
   super.initState();WidgetsBinding.instance.addObserver(this);
@@ -550,10 +560,15 @@ class _FinanceState extends State<FinanceScreen> with WidgetsBindingObserver{
    if(!didPop&&mounted&&(subTab[page]??0)!=0)setState(()=>subTab[page]=0);
   },child:Scaffold(
   key:scaffoldKey,
+  drawer:Directionality.of(context)==TextDirection.ltr?navigationDrawer():null,
+  endDrawer:Directionality.of(context)==TextDirection.rtl?navigationDrawer():null,
+  drawerEdgeDragWidth:32,
   appBar:AppBar(automaticallyImplyLeading:false,toolbarHeight:76,titleSpacing:16,
    // Home carries the brand; each tab shows its own name, as on the design canvas.
-   title:page==0?FittedBox(fit:BoxFit.scaleDown,alignment:AlignmentDirectional.centerStart,child:const PaydayBrand(compact:true))
-    :LText(const ['','Records','Budgets','Money'][page],key:ValueKey('page-title-$page'),
+   title:page==0?Semantics(button:true,label:tr(context,'Open menu'),child:InkWell(key:const ValueKey('open-navigation'),
+    onTap:openNavigation,borderRadius:BorderRadius.circular(12),
+    child:FittedBox(fit:BoxFit.scaleDown,alignment:AlignmentDirectional.centerStart,child:const PaydayBrand(compact:true)))):
+    LText(subTabLabels[page]![subTab[page]??0],key:ValueKey('page-title-$page'),
      style:TextStyle(fontFamily:'Bricolage',fontWeight:FontWeight.w800,fontSize:26,color:ink)),centerTitle:false,
    // Notifications, then Settings; the tools that were under More now live in the small tabs.
    actions:[alertsButton(),SizedBox(width:8),Padding(padding:EdgeInsetsDirectional.only(end:12),child:IconButton(key:ValueKey('home-settings-button'),tooltip:tr(context,'Open settings'),onPressed:openSettingsDrawer,
@@ -582,21 +597,10 @@ class _FinanceState extends State<FinanceScreen> with WidgetsBindingObserver{
    // The month switcher shows where the content depends on the month; on Year it steps by year.
    final showMonth=(page==1&&!(tab==0&&recordAllMonths))||page==2&&tab!=2;
    return SafeArea(child:ListView(key:ValueKey('page-$page-tab-$tab'),padding:EdgeInsetsDirectional.fromSTEB(16,4,16,100),children:[
-    if(page!=0)subTabs(),if(showMonth)...[navMonth(year:page==1&&tab==2&&reportYear),SizedBox(height:12)],screen]));
+    if(showMonth)...[navMonth(year:page==1&&tab==2&&reportYear),SizedBox(height:12)],screen]));
   }),
-  // Floating navigation bar: the selected tab is marked by a tinted pill.
-  bottomNavigationBar:SafeArea(top:false,child:Padding(padding:EdgeInsetsDirectional.fromSTEB(12,0,12,10),child:Container(
-   padding:EdgeInsets.all(6),
-   decoration:BoxDecoration(color:surface,borderRadius:BorderRadius.circular(PaydayRadius.hero),border:Border.all(color:line)),
-   child:Row(children:[
-    bottomItem('Home',Icons.space_dashboard_outlined,0),
-    bottomItem('Records',Icons.receipt_long_outlined,1),
-    Expanded(child:Align(heightFactor:1,child:Transform.translate(offset:Offset(0,-12),child:Semantics(button:true,label:tr(context,'Add transaction'),child:
-     // Solid ring in the page colour separates the button from the bar; no glow or shadow.
-     Container(width:56,height:56,decoration:BoxDecoration(color:cream,borderRadius:BorderRadius.circular(PaydayRadius.xl)),
-      padding:EdgeInsets.all(4),child:PaydayAddButton(onPressed:()=>transactionForm(null))))))),
-    bottomItem('Budgets',Icons.pie_chart_outline,2),bottomItem('Money',Icons.savings_outlined,3),
-   ])))),
+  floatingActionButton:Semantics(label:tr(context,'Add transaction'),child:PaydayAddButton(onPressed:()=>transactionForm(null))),
+
  )));
 
 }

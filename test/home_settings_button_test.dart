@@ -1,3 +1,4 @@
+import 'navigation_test_helper.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:payday_local/app_preferences.dart';
@@ -24,7 +25,7 @@ void main() {
     await t.tap(find.byTooltip('Close settings'));
     await t.pumpAndSettle();
     // The gear is on every page now that the More button is gone.
-    await t.tap(find.byKey(const ValueKey('bottom-2')));
+    await navigateTo(t, 2);
     await t.pumpAndSettle();
     expect(button, findsOneWidget);
     expect(find.text('More'), findsNothing);

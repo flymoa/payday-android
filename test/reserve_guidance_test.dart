@@ -1,3 +1,4 @@
+import 'navigation_test_helper.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:payday_local/finance.dart';
@@ -30,7 +31,7 @@ void main(){
    await tester.pumpWidget(MaterialApp(theme:ThemeData(brightness:brightness),home:FinanceScreen(initialData:Future.value(fixture))));
    await tester.pumpAndSettle();expect(tester.takeException(),isNull,reason:'Home');
    expect(find.text('Fully spent'),findsOneWidget);expect(find.text('Near limit'),findsNothing);
-   await tester.tap(find.byKey(const ValueKey('bottom-3')));await tester.pumpAndSettle();expect(tester.takeException(),isNull,reason:'Savings');
+   await navigateTo(tester, 3);await tester.pumpAndSettle();expect(tester.takeException(),isNull,reason:'Savings');
    expect(tester.takeException(),isNull,reason:'Goals');
    expect(find.text('800,00 DH'),findsWidgets,reason:'put aside this month');
    await tester.tap(find.byKey(const ValueKey('reserves-help')));await tester.pumpAndSettle();

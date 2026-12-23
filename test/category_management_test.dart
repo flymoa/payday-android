@@ -1,3 +1,4 @@
+import 'navigation_test_helper.dart';
 import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -60,7 +61,7 @@ void main(){
   addTearDown(()=>tester.binding.setSurfaceSize(null));
   await tester.pumpWidget(MaterialApp(home:FinanceScreen(store:store)));
   await tester.pumpAndSettle();
-  await tester.tap(find.text('Budgets').last);await tester.pumpAndSettle();
+  await navigateTo(tester, 2);await tester.pumpAndSettle();
   await tester.ensureVisible(find.text('Groceries'));await tester.tap(find.text('Groceries'));await tester.pumpAndSettle();
   await tester.tap(find.text('Delete category'));await tester.pumpAndSettle();
   await tester.tap(find.text('Cancel'));await tester.pumpAndSettle();

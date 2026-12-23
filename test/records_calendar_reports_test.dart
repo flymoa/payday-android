@@ -1,3 +1,4 @@
+import 'navigation_test_helper.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:payday_local/app_preferences.dart';
@@ -21,14 +22,16 @@ void main() {
     addTearDown(() => t.binding.setSurfaceSize(null));
     await t.pumpWidget(PaydayLocal(initialData: Future.value(data), preferencesWriter: (_) async {}, initialPreferences: AppPreferences(language: language)));
     await t.pumpAndSettle();
-    await t.tap(find.byKey(const ValueKey('bottom-1')));
+    await navigateTo(t, 1);
     await t.pumpAndSettle();
-    await t.tap(find.byKey(ValueKey('subtab-1-$tab')));
+    await navigateTo(t, 1, tab);
     await t.pumpAndSettle();
   }
 
   testWidgets('Records has List, Calendar, Reports and Review in that order', (t) async {
     await openRecords(t, 0);
+    await t.dragFrom(const Offset(1, 450), const Offset(250, 0));
+    await t.pumpAndSettle();
     for (final label in ['List', 'Calendar', 'Reports', 'Review']) {
       expect(find.text(label), findsWidgets, reason: label);
     }
@@ -51,10 +54,10 @@ void main() {
     await t.tap(all);
     await t.pumpAndSettle();
     expect(previous, findsNothing);
-    await t.tap(find.byKey(const ValueKey('subtab-1-1')));
+    await navigateTo(t, 1, 1);
     await t.pumpAndSettle();
     expect(previous, findsOneWidget, reason: 'calendar retains its month scope');
-    await t.tap(find.byKey(const ValueKey('subtab-1-0')));
+    await navigateTo(t, 1, 0);
     await t.pumpAndSettle();
     expect(previous, findsNothing);
     await t.tap(all);
@@ -112,12 +115,13 @@ void main() {
     await t.pumpWidget(MediaQuery(data: const MediaQueryData(size: Size(360, 800), textScaler: TextScaler.linear(1.3)),
         child: PaydayLocal(initialData: Future.value(data), preferencesWriter: (_) async {}, initialPreferences: const AppPreferences(language: 'fr'))));
     await t.pumpAndSettle();
-    await t.tap(find.byKey(const ValueKey('bottom-3')));
+    await t.tap(find.byKey(const ValueKey('open-navigation')));
+    await t.pumpAndSettle();
+    await t.ensureVisible(find.byKey(const ValueKey('nav-group-3')));
+    await t.tap(find.byKey(const ValueKey('nav-group-3')));
     await t.pumpAndSettle();
     for (final label in ['Objectifs', 'Kridi', 'Daret', 'Comptes']) {
-      final text = t.widget<Text>(find.descendant(of: find.byKey(ValueKey('subtab-3-${['Objectifs', 'Kridi', 'Daret', 'Comptes'].indexOf(label)}')), matching: find.byType(Text)));
-      expect(text.style?.fontSize, 14, reason: label);
-      expect(text.overflow, isNot(TextOverflow.ellipsis), reason: label);
+      expect(find.text(label), findsOneWidget, reason: label);
     }
     expect(t.takeException(), isNull);
   });
@@ -134,7 +138,7 @@ void main() {
     addTearDown(() => t.binding.setSurfaceSize(null));
     await t.pumpWidget(PaydayLocal(initialData: Future.value(withBudgets), preferencesWriter: (_) async {}, initialPreferences: const AppPreferences()));
     await t.pumpAndSettle();
-    await t.tap(find.byKey(const ValueKey('bottom-2')));
+    await navigateTo(t, 2);
     await t.pumpAndSettle();
     // 1 000 - 300 + 100 - 25 = 775 left; the card shows only what is left.
     expect(find.text('775,00 DH'), findsOneWidget);

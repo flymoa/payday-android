@@ -1,3 +1,4 @@
+import '../../test/navigation_test_helper.dart';
 // Renders the main PAYDAY screens to PNG files so a design change can be
 // looked at without a phone. Not part of the normal test run:
 //   flutter test --update-goldens tool/previews/previews_test.dart
@@ -97,19 +98,19 @@ void main() {
         await t.pumpAndSettle();
         await shot('2_home_lower');
         for (final tab in [(2, '3_budgets'), (3, '4_savings'), (1, '5_records')]) {
-          await t.tap(find.byKey(ValueKey('bottom-${tab.$1}')));
+          await navigateTo(t, tab.$1);
           await t.pumpAndSettle();
           await shot(tab.$2);
         }
-        await t.tap(find.byKey(const ValueKey('bottom-2')));
+        await navigateTo(t, 2);
         await t.pumpAndSettle();
-        await t.tap(find.byKey(const ValueKey('subtab-2-1')));
+        await navigateTo(t, 2, 1);
         await t.pumpAndSettle();
         await shot('6_bills_tab');
         for (final tab in [(2, 2, '6b_recurring'), (3, 0, '6c_goals'), (3, 3, '6d_cash_bank'), (3, 1, '6h_kridi'), (3, 2, '6i_daret'), (1, 3, '6e_review'), (1, 1, '6f_calendar'), (1, 2, '6g_reports')]) {
-          await t.tap(find.byKey(ValueKey('bottom-${tab.$1}')));
+          await navigateTo(t, tab.$1);
           await t.pumpAndSettle();
-          await t.tap(find.byKey(ValueKey('subtab-${tab.$1}-${tab.$2}')));
+          await navigateTo(t, tab.$1, tab.$2);
           await t.pumpAndSettle();
           await shot(tab.$3);
           if (tab.$3 == '6e_review') {
@@ -121,7 +122,7 @@ void main() {
             await t.pumpAndSettle();
           }
         }
-        await t.tap(find.byKey(const ValueKey('bottom-0')));
+        await navigateTo(t, 0);
         await t.pumpAndSettle();
         await t.tap(find.byType(PaydayAddButton));
         await t.pumpAndSettle();
@@ -161,7 +162,7 @@ void main() {
       await t.tapAt(const Offset(20, 40));
       await t.pumpAndSettle();
       for (final tab in [(2, '9c_negative_budgets'), (1, '9d_negative_records')]) {
-        await t.tap(find.byKey(ValueKey('bottom-${tab.$1}')));
+        await navigateTo(t, tab.$1);
         await t.pumpAndSettle();
         await shot(tab.$2);
       }
@@ -204,7 +205,7 @@ void main() {
             preferencesWriter: (_) async {},
             initialPreferences: AppPreferences(appearance: mode, language: language)));
         await t.pumpAndSettle();
-        await t.tap(find.byKey(const ValueKey('bottom-2')));
+        await navigateTo(t, 2);
         await t.pumpAndSettle();
         final dark = mode == ThemeMode.dark ? '_dark' : '';
         await expectLater(find.byType(MaterialApp), matchesGoldenFile('shots/budget_card_${language}_$state$dark.png'));

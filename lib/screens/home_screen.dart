@@ -101,19 +101,6 @@ extension _HomeScreen on _FinanceState {
     style:TextStyle(fontWeight:FontWeight.w700,fontSize:15,color:ink))),
    IconButton(key:ValueKey(year?'nav-year-next':'nav-month-next'),tooltip:tr(context,year?'Next year':'Next month'),onPressed:()=>shift(year?12:1),icon:PaydayAppIcon(Icons.chevron_right)),
   ]));
- Widget bottomItem(String label,IconData icon,int index)=>Expanded(child:TextButton(key:ValueKey('bottom-$index'),
-  style:TextButton.styleFrom(padding:EdgeInsets.symmetric(vertical:6,horizontal:2),foregroundColor:page==index?jade:muted,
-   shape:RoundedRectangleBorder(borderRadius:BorderRadius.circular(PaydayRadius.lg))),
-  onPressed:()=>setState(()=>page=index),child:Column(mainAxisSize:MainAxisSize.min,children:[
-   Container(padding:EdgeInsets.symmetric(horizontal:12,vertical:5),
-    decoration:BoxDecoration(color:page==index?jade.withValues(alpha:.14):Colors.transparent,borderRadius:BorderRadius.circular(PaydayRadius.lg)),
-    child:PaydayAppIcon(icon,size:22)),
-   SizedBox(height:4),
-   // One line always: long translations (e.g. French "Historique") shrink slightly instead of wrapping.
-   FittedBox(fit:BoxFit.scaleDown,child:LText(label,key:ValueKey('bottom-label-$index'),maxLines:1,softWrap:false,
-    style:TextStyle(fontSize:PaydayType.caption,fontWeight:page==index?FontWeight.w800:FontWeight.w600))),
-  ])));
-
  Future<void> balanceDetails(MonthlyBalance balance,bool showSafe)async{
   // Same figure as the hero. Until money has arrived (or only carried-in cash is on hand) nothing
   // is held back from it, so the sheet then lists no commitments that would contradict it.
