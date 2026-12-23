@@ -33,6 +33,7 @@ void main(){
    final semantics=tester.ensureSemantics();
    await tester.tap(find.bySemanticsLabel('Add transaction'));
    await tester.pumpAndSettle();
+  await tester.tap(find.byKey(const ValueKey('add-Expense')));await tester.pumpAndSettle();
    semantics.dispose();
    expect(find.text('Category'),findsOneWidget);
    Future<void> enter(String label,String value)async{
@@ -60,6 +61,7 @@ void main(){
   final semantics=tester.ensureSemantics();
   await tester.tap(find.bySemanticsLabel('Add transaction'));
   await tester.pumpAndSettle();
+  await tester.tap(find.byKey(const ValueKey('add-Expense')));await tester.pumpAndSettle();
   semantics.dispose();
   final amount=find.widgetWithText(TextField,'Amount (DH)');
   expect(tester.widget<TextField>(amount).autofocus,isTrue);
@@ -84,6 +86,7 @@ void main(){
   final semantics=tester.ensureSemantics();
   await tester.tap(find.bySemanticsLabel('Add transaction'));
   await tester.pumpAndSettle();
+  await tester.tap(find.byKey(const ValueKey('add-Expense')));await tester.pumpAndSettle();
   semantics.dispose();
   await tester.enterText(find.widgetWithText(TextField,'Amount (DH)'),'15');await tester.pumpAndSettle();
   expect(find.textContaining('No budget set for'),findsNothing,reason:'no budget tag until a category is chosen');

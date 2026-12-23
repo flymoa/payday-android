@@ -273,7 +273,7 @@ class _FinanceState extends State<FinanceScreen> with WidgetsBindingObserver{
  String currencyMessage(String message)=>translateMessage(message.replaceAll(' MAD',' ${currencyLabel(currency,language)}'),language);
  /// Rebuilds the open Settings page after this screen rebuilds (new preferences or data).
  final settingsRefresh=ValueNotifier<int>(0);
- bool settingsOpen=false,alertsOpen=false;
+ bool settingsOpen=false,alertsOpen=false,transactionMenuOpen=false;
  Set<String>? seenAlerts; // what the bell showed when last opened
  Set<String> alertsHidden=<String>{}; // read before this opening, so not listed again
  Future<void> openSettingsDrawer()async{
@@ -555,9 +555,12 @@ class _FinanceState extends State<FinanceScreen> with WidgetsBindingObserver{
  }
  Widget buildScreen(BuildContext context)=>welcome?welcomeFlow():LayoutBuilder(builder:(context,constraints)=>PopScope<Object?>(
   // Back from a small tab returns to the first one before leaving the page.
-  canPop:(subTab[page]??0)==0,
+  canPop:!transactionMenuOpen&&(subTab[page]??0)==0,
   onPopInvokedWithResult:(didPop,result){
-   if(!didPop&&mounted&&(subTab[page]??0)!=0)setState(()=>subTab[page]=0);
+   if(!didPop&&mounted){
+    if(transactionMenuOpen){setState(()=>transactionMenuOpen=false);return;}
+    if((subTab[page]??0)!=0)setState(()=>subTab[page]=0);
+   }
   },child:Scaffold(
   key:scaffoldKey,
   drawer:Directionality.of(context)==TextDirection.ltr?navigationDrawer():null,
@@ -575,7 +578,7 @@ class _FinanceState extends State<FinanceScreen> with WidgetsBindingObserver{
    // Notifications, then Settings; the tools that were under More now live in the small tabs.
    actions:[alertsButton(),SizedBox(width:8),Padding(padding:EdgeInsetsDirectional.only(end:12),child:IconButton(key:ValueKey('home-settings-button'),tooltip:tr(context,'Open settings'),onPressed:openSettingsDrawer,
      style:IconButton.styleFrom(backgroundColor:surface,side:BorderSide(color:line),fixedSize:Size(44,44)),icon:PaydayAppIcon(Icons.settings_outlined,size:22)))]))),
-  body:FutureBuilder<Map<String,List<RowData>>>(future:data,builder:(context,snap){
+  body:Stack(children:[FutureBuilder<Map<String,List<RowData>>>(future:data,builder:(context,snap){
    if(snap.hasError) {
      return Center(child:Padding(padding:EdgeInsets.all(PaydaySpace.xl),child:Column(mainAxisSize:MainAxisSize.min,children:[
     PaydayAppIcon(Icons.error_outline,color:danger,size:36),SizedBox(height:PaydaySpace.md),
@@ -601,7 +604,22 @@ class _FinanceState extends State<FinanceScreen> with WidgetsBindingObserver{
    return SafeArea(child:ListView(key:ValueKey('page-$page-tab-$tab'),padding:EdgeInsetsDirectional.fromSTEB(16,4,16,100),children:[
     if(showMonth)...[navMonth(year:page==1&&tab==2&&reportYear),SizedBox(height:12)],screen]));
   }),
-  floatingActionButton:Semantics(label:tr(context,'Add transaction'),child:PaydayAddButton(onPressed:()=>transactionForm(null))),
+   if(transactionMenuOpen)Positioned.fill(child:GestureDetector(
+    behavior:HitTestBehavior.opaque,onTap:()=>setState(()=>transactionMenuOpen=false),
+    child:const SizedBox.expand())),
+  ]),
+  floatingActionButtonLocation:FloatingActionButtonLocation.centerFloat,
+  floatingActionButton:Column(mainAxisSize:MainAxisSize.min,children:[
+   AnimatedSize(duration:MediaQuery.disableAnimationsOf(context)?Duration.zero:const Duration(milliseconds:200),curve:Curves.easeOut,
+    alignment:Alignment.bottomCenter,child:transactionMenuOpen?Padding(padding:const EdgeInsets.only(bottom:12),
+     child:Material(color:surface,elevation:6,borderRadius:BorderRadius.circular(PaydayRadius.lg),clipBehavior:Clip.antiAlias,
+      child:ConstrainedBox(constraints:const BoxConstraints(maxWidth:240),child:Column(mainAxisSize:MainAxisSize.min,children:[
+       for(final type in ['Expense','Income'])ListTile(key:ValueKey('add-$type'),
+        leading:Icon(type=='Expense'?Icons.arrow_downward:Icons.arrow_upward,color:type=='Expense'?danger:jade),
+        title:LText(type),onTap:(){setState(()=>transactionMenuOpen=false);transactionForm(null,initialType:type);}),
+      ])))):const SizedBox.shrink()),
+   PaydayAddButton(isOpen:transactionMenuOpen,onPressed:()=>setState(()=>transactionMenuOpen=!transactionMenuOpen)),
+  ]),
 
  )));
 

@@ -51,6 +51,7 @@ void main() {
     final semantics = t.ensureSemantics();
     await t.tap(find.bySemanticsLabel(translateMessage('Add transaction', 'fr')));
     await t.pumpAndSettle();
+  await t.tap(find.byKey(const ValueKey('add-Expense')));await t.pumpAndSettle();
     semantics.dispose();
     for (final word in ['Alimentation', 'Restaurants', 'Logement']) {
       final paragraph = t.renderObject<RenderParagraph>(

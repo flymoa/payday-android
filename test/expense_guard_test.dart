@@ -94,6 +94,7 @@ Finder get save => key('save-transaction').last;
 Future<void> openNewForm(WidgetTester t) async {
   await t.tap(find.byType(PaydayAddButton));
   await t.pumpAndSettle();
+  await t.tap(find.byKey(const ValueKey('add-Expense')));await t.pumpAndSettle();
 }
 
 Future<void> pick(WidgetTester t, String category) async {

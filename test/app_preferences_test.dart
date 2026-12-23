@@ -144,6 +144,7 @@ void main(){
   expect(find.textContaining(' USD'),findsWidgets);
   final semantics=tester.ensureSemantics();
   await tester.tap(find.bySemanticsLabel('Add transaction'));await tester.pumpAndSettle();
+  await tester.tap(find.byKey(const ValueKey('add-Expense')));await tester.pumpAndSettle();
   expect(find.text('Amount (USD)'),findsOneWidget);
   semantics.dispose();
   expect(tester.takeException(),isNull);

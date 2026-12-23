@@ -98,7 +98,7 @@ void main() {
     // ("Not enough money"). So the person first records the money they have, as an income.
     await t.tap(find.byType(PaydayAddButton));
     await settle(t, seconds: 2);
-    await t.tap(find.widgetWithText(TextButton, 'Income').first);
+    await t.tap(find.byKey(const ValueKey('add-Income')));
     await settle(t, seconds: 1);
     await t.enterText(find.widgetWithText(TextField, 'Amount (DH)'), '100');
     FocusManager.instance.primaryFocus?.unfocus();
@@ -109,6 +109,8 @@ void main() {
 
     await t.tap(find.byType(PaydayAddButton));
     await settle(t, seconds: 2);
+    await t.tap(find.byKey(const ValueKey('add-Expense')));
+    await settle(t, seconds: 1);
     await t.enterText(find.widgetWithText(TextField, 'Amount (DH)'), '12.50');
     FocusManager.instance.primaryFocus?.unfocus();
     await settle(t, seconds: 1);

@@ -68,6 +68,7 @@ void main() {
       await navigateTo(t, 0);
       await t.tap(find.byType(PaydayAddButton));
       await t.pumpAndSettle();
+  await t.tap(find.byKey(const ValueKey('add-Expense')));await t.pumpAndSettle();
       if (problems.isNotEmpty) problems.add('  ^ in the transaction form');
       await t.binding.handlePopRoute();
       await t.pumpAndSettle();

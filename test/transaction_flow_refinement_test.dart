@@ -23,6 +23,7 @@ void main(){
   await tester.pumpAndSettle();
   await tester.tap(find.byType(PaydayAddButton));
   await tester.pumpAndSettle();
+  await tester.tap(find.byKey(const ValueKey('add-Expense')));await tester.pumpAndSettle();
   final amount=find.byType(TextField).first;
   await tester.enterText(amount,'100');
   await tester.pumpAndSettle();

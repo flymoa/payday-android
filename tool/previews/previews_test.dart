@@ -126,6 +126,8 @@ void main() {
         await t.pumpAndSettle();
         await t.tap(find.byType(PaydayAddButton));
         await t.pumpAndSettle();
+        await t.tap(find.byKey(const ValueKey('add-Expense')));
+        await t.pumpAndSettle();
         await shot('7_new_transaction');
         await t.tap(find.byKey(const ValueKey('close-transaction')));
         await t.pumpAndSettle();

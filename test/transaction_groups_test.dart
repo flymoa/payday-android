@@ -20,7 +20,8 @@ void main(){
     final store=GroupStore();
     await tester.pumpWidget(MaterialApp(theme:ThemeData(brightness:brightness),home:FinanceScreen(store:store,initialData:store.snapshot())));
     await tester.pumpAndSettle();final semantics=tester.ensureSemantics();
-    await tester.tap(find.bySemanticsLabel('Add transaction'));await tester.pumpAndSettle();semantics.dispose();
+    await tester.tap(find.bySemanticsLabel('Add transaction'));await tester.pumpAndSettle();
+  await tester.tap(find.byKey(const ValueKey('add-Expense')));await tester.pumpAndSettle();semantics.dispose();
     final group=type=='Income'?'Income':'Savings';
     final headerButtons=find.descendant(of:find.byType(BottomSheet),matching:find.widgetWithText(TextButton,group));
     await tester.tap(headerButtons.first);await tester.pumpAndSettle();
