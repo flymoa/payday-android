@@ -610,18 +610,21 @@ class _FinanceState extends State<FinanceScreen> with WidgetsBindingObserver{
   ]),
   floatingActionButtonLocation:FloatingActionButtonLocation.centerFloat,
   floatingActionButton:Column(mainAxisSize:MainAxisSize.min,children:[
-   AnimatedSize(duration:MediaQuery.disableAnimationsOf(context)?Duration.zero:const Duration(milliseconds:200),curve:Curves.easeOut,
-    alignment:Alignment.bottomCenter,child:transactionMenuOpen?Padding(padding:const EdgeInsets.only(bottom:12),
-     child:Material(color:surface,elevation:6,borderRadius:BorderRadius.circular(PaydayRadius.lg),clipBehavior:Clip.antiAlias,
-      child:ConstrainedBox(constraints:const BoxConstraints(maxWidth:240),child:Column(mainAxisSize:MainAxisSize.min,children:[
-       for(final type in ['Expense','Income'])ListTile(key:ValueKey('add-$type'),
-        leading:Icon(type=='Expense'?Icons.arrow_downward:Icons.arrow_upward,color:type=='Expense'?danger:jade),
-        title:LText(type),onTap:(){setState(()=>transactionMenuOpen=false);transactionForm(null,initialType:type);}),
-      ])))):const SizedBox.shrink()),
+   if(MediaQuery.disableAnimationsOf(context))transactionChoices()
+   else AnimatedSize(duration:const Duration(milliseconds:200),curve:Curves.easeOut,
+    alignment:Alignment.bottomCenter,child:transactionChoices()),
    PaydayAddButton(isOpen:transactionMenuOpen,onPressed:()=>setState(()=>transactionMenuOpen=!transactionMenuOpen)),
   ]),
 
  )));
+
+ Widget transactionChoices()=>transactionMenuOpen?Padding(padding:const EdgeInsets.only(bottom:12),
+  child:Material(color:surface,elevation:6,borderRadius:BorderRadius.circular(PaydayRadius.lg),clipBehavior:Clip.antiAlias,
+   child:ConstrainedBox(constraints:const BoxConstraints(maxWidth:240),child:Column(mainAxisSize:MainAxisSize.min,children:[
+    for(final type in ['Expense','Income'])ListTile(key:ValueKey('add-$type'),
+     leading:Icon(type=='Expense'?Icons.arrow_downward:Icons.arrow_upward,color:type=='Expense'?danger:jade),
+     title:LText(type),onTap:(){setState(()=>transactionMenuOpen=false);transactionForm(null,initialType:type);}),
+   ])))):const SizedBox.shrink();
 
 }
 

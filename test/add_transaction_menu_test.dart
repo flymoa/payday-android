@@ -10,6 +10,25 @@ class _Store extends OfflineStore {
 }
 
 void main() {
+  testWidgets('chooser opens and closes with animations disabled', (tester) async {
+    final store = _Store();
+    await tester.pumpWidget(MaterialApp(builder: (context, child) => MediaQuery(
+      data: MediaQuery.of(context).copyWith(disableAnimations: true), child: child!),
+      home: FinanceScreen(store: store, initialData: store.snapshot())));
+    await tester.pumpAndSettle();
+    for (final type in ['Income', 'Expense']) {
+      await tester.tap(find.byType(PaydayAddButton));
+      await tester.pumpAndSettle();
+      expect(find.byKey(ValueKey('add-$type')), findsOneWidget);
+      expect(tester.takeException(), isNull);
+      await tester.tap(find.byKey(ValueKey('add-$type')));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('save-transaction')), findsOneWidget);
+      expect(tester.takeException(), isNull);
+      await tester.tap(find.byKey(const ValueKey('close-transaction')));
+      await tester.pumpAndSettle();
+    }
+  });
   for (final type in ['Expense', 'Income']) {
     testWidgets('centered chooser opens the $type form', (tester) async {
       await tester.binding.setSurfaceSize(const Size(390, 844));
