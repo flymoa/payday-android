@@ -1,3 +1,4 @@
+import 'navigation_test_helper.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:payday_local/finance.dart';
 import 'package:flutter/material.dart';
@@ -56,10 +57,9 @@ void main(){
     home:FinanceScreen(initialData:Future.value(fixture))));
    await tester.pumpAndSettle();
    expect(tester.takeException(),isNull);
-   for(final label in ['Records','Budgets','Money','Home']){
-    await tester.tap(find.text(label).last);
-    await tester.pumpAndSettle();
-    expect(tester.takeException(),isNull,reason:label);
+   for(final page in [1,2,3,0]){
+    await navigateTo(tester,page);
+    expect(tester.takeException(),isNull,reason:'page $page');
    }
   });
  }

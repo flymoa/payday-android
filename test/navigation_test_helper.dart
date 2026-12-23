@@ -3,7 +3,9 @@ import 'package:flutter_test/flutter_test.dart';
 
 Future<void> navigateTo(WidgetTester tester, int page, [int tab = 0]) async {
   final logo = find.byKey(const ValueKey('open-navigation'));
-  if (logo.evaluate().isNotEmpty) {
+  if (find.byKey(const ValueKey('navigation-drawer')).evaluate().isNotEmpty) {
+    // The caller already opened the drawer.
+  } else if (logo.evaluate().isNotEmpty) {
     await tester.tap(logo);
   } else {
     await tester.dragFrom(const Offset(1, 350), const Offset(250, 0));
