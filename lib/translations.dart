@@ -1,5 +1,7 @@
 // Display-only French and Arabic messages. Stored financial identifiers are never translated.
 const paydayTranslations=<String,List<String>>{
+ 'Other categories':['Autres catégories','فئات أخرى'],
+ 'Clear filters':['Effacer les filtres','مسح عوامل التصفية'],
  'Open menu':['Ouvrir le menu','فتح القائمة'],
  "Money on hand":["Argent disponible","المال المتوفر"],
  "Bills and other commitments are not deducted from this amount.":["Les factures et autres engagements ne sont pas déduits de ce montant.","الفواتير والالتزامات الأخرى غير مخصومة من هذا المبلغ."],

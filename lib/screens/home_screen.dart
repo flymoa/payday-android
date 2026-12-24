@@ -68,7 +68,7 @@ extension _HomeScreen on _FinanceState {
    final category=st(row,'category'),type=st(row,'type');
    final title=st(row,'description').isEmpty?categoryLabel(context,category):st(row,'description');
    final outgoing=type=='Expense'||type=='Savings out'||type==kridiOut;
-   return Padding(padding:EdgeInsets.only(bottom:PaydaySpace.xs+2),child:contentCard(InkWell(onTap:()=>transactionForm(row),
+   return InkWell(onTap:()=>transactionForm(row),
     child:Padding(padding:EdgeInsetsDirectional.symmetric(horizontal:PaydaySpace.md-2,vertical:PaydaySpace.sm),child:Row(children:[
      PaydayCategoryIcon(category,size:32),SizedBox(width:PaydaySpace.md-4),
      Expanded(child:Text(title,maxLines:1,overflow:TextOverflow.ellipsis,style:TextStyle(fontWeight:FontWeight.w600,color:ink))),
@@ -76,7 +76,7 @@ extension _HomeScreen on _FinanceState {
      // Shrinks rather than overflows at very large text sizes.
      Flexible(child:FittedBox(fit:BoxFit.scaleDown,alignment:AlignmentDirectional.centerEnd,
       child:LText('${outgoing?'−':'+'}${plain(val(row,'amount'))}',style:PaydayText.amount.copyWith(fontSize:PaydayType.body,color:outgoing?ink:jade)))),
-    ])))));
+    ])));
   }
   return Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
    for(final day in days.entries)...[
@@ -84,10 +84,8 @@ extension _HomeScreen on _FinanceState {
      Container(width:9,height:9,decoration:BoxDecoration(shape:BoxShape.circle,color:jade)),SizedBox(width:PaydaySpace.sm+2),
      LText(day.key,style:TextStyle(fontSize:PaydayType.caption,fontWeight:FontWeight.w700,color:muted)),
     ])),
-    // The thin line ties the day's records to its dot.
-    Container(margin:EdgeInsetsDirectional.only(start:4,bottom:PaydaySpace.xs),padding:EdgeInsetsDirectional.only(start:PaydaySpace.md),
-     decoration:BoxDecoration(border:BorderDirectional(start:BorderSide(color:line))),
-     child:Column(children:[for(final r in day.value)item(r)])),
+    Padding(padding:EdgeInsets.only(bottom:PaydaySpace.sm),
+     child:contentCard(Column(children:[for(final r in day.value)item(r)]))),
    ],
   ]);
  }
@@ -184,7 +182,8 @@ extension _HomeScreen on _FinanceState {
 
  Widget home(Map<String,List<RowData>> d){
   final ts=monthTransactions(d),balance=monthlyBalance(d);
-  final recent=recentActivityRows(list(d,'transactions'),DateTime.now());
+  // Home is a preview; the Records page keeps the complete history.
+  final recent=recentActivityRows(list(d,'transactions'),DateTime.now()).take(3).toList();
   final categories=spendingCategories(d).where((c)=>budgetFor(d,month,st(c,'name'))>0||ts.any((t)=>st(t,'type')=='Expense'&&st(t,'category')==st(c,'name'))).toList();
   // Show the categories needing attention first, then a short preview. All remain in Budgets.
   int spentFor(RowData c)=>ts.where((t)=>st(t,'type')=='Expense'&&st(t,'category')==st(c,'name')).fold(0,(n,t)=>n+val(t,'amount'));
@@ -218,7 +217,6 @@ extension _HomeScreen on _FinanceState {
   final overspent=safeNow<0;
   // Overspent: decimals and currency turn the warning colour too, not only the whole number.
   final liftedNow=overspent?lifted.copyWith(color:PaydayColors.heroOver):lifted;
-  final nudge=current&&language!='ar'?darijaNudge(safeNow,toPayday,balance.usedFraction,language):null;
   return Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
    // Home is locked to one month (no arrows). Last month stays here until it is closed.
    if(!current)...[Material(key:ValueKey('home-close-banner'),color:PaydayColors.saffron.withValues(alpha:.16),borderRadius:BorderRadius.circular(PaydayRadius.card),
@@ -275,8 +273,6 @@ extension _HomeScreen on _FinanceState {
       ]),
      ]))]))),
    quickAddRow(d),
-   if(nudge!=null)Padding(padding:EdgeInsetsDirectional.fromSTEB(PaydaySpace.xs,PaydaySpace.md,0,0),
-    child:LText(nudge,key:ValueKey('home-nudge'),style:TextStyle(color:muted,fontWeight:FontWeight.w600))),
    // The bill to deal with comes first, then Cash & Bank as two pills sharing one line.
    if(nextBill!=null)nextBillCard(d,nextBill),
    if(walletSetupOf(d) case final setup?)Padding(padding:EdgeInsets.only(top:nextBill==null?PaydaySpace.lg:PaydaySpace.sm),child:Builder(builder:(_){
