@@ -67,6 +67,10 @@ extension _RecordsBudgetsSavings on _FinanceState {
     illustration:all.isEmpty?'assets/illustrations/empty_records.png':null,message:all.isEmpty?
     (recordAllMonths?'No records yet. Tap + to add your first expense.':'Nothing yet this month. Tap + to add your first expense.'):
     'No matching entries. Change the search or type filter.')),
+   if(ts.isEmpty&&all.isNotEmpty&&(recordQuery.isNotEmpty||recordType!='All'))
+    Center(child:TextButton(key:ValueKey('records-clear-filters'),onPressed:(){
+     search.clear();setState((){recordQuery='';recordType='All';});
+    },child:LText('Clear filters'))),
   ]);
  }
  List<String> hiddenCategories(Map<String,List<RowData>> d){
@@ -94,6 +98,13 @@ extension _RecordsBudgetsSavings on _FinanceState {
   leading:PaydayCategoryIcon(title,size:38),title:rowTitle(title),subtitle:subtitle,amount:value);
  Widget budgets(Map<String,List<RowData>> d){
   final categories=spendingCategories(d),ts=monthTransactions(d);
+  int spentFor(RowData c)=>ts.where((t)=>st(t,'type')=='Expense'&&st(t,'category')==st(c,'name')).fold(0,(n,t)=>n+val(t,'amount'));
+  final activeCategories=categories.where((c)=>budgetFor(d,month,st(c,'name'))>0||spentFor(c)>0).toList();
+  final otherCategories=categories.where((c)=>budgetFor(d,month,st(c,'name'))<=0&&spentFor(c)==0).toList();
+  Widget categoryRow(RowData c){
+   final name=st(c,'name');
+   return homeCategory(name,spentFor(c),budgetFor(d,month,name),onTap:()=>budgetForm(d,name));
+  }
   final assigned=assignedBudgetCents(list(d,'budgets'),month);
   final inc=budgetFor(d,month,'Income plan'),goal=budgetFor(d,month,'Savings goal'),left=inc-assigned;
   // Three figures spread across the full line: first at the start edge, middle centred, last at the end edge.
@@ -162,11 +173,14 @@ extension _RecordsBudgetsSavings on _FinanceState {
    ])),
    budgetAlertBanner(d),
    if(categories.isEmpty)PaydayEmpty(icon:Icons.pie_chart_outline,message:'No spending or category budgets for this month.')
-   else groupedRows([for(final c in categories)Builder(builder:(_){
-    final name=st(c,'name');
-    final spent=ts.where((x)=>st(x,'type')=='Expense'&&st(x,'category')==name).fold(0,(n,x)=>n+val(x,'amount'));
-    return homeCategory(name,spent,budgetFor(d,month,name),onTap:()=>budgetForm(d,name));
-   })]),
+   else if(activeCategories.isEmpty)groupedRows([for(final c in categories)categoryRow(c)])
+   else ...[
+    groupedRows([for(final c in activeCategories)categoryRow(c)]),
+    if(otherCategories.isNotEmpty)ExpansionTile(key:ValueKey('budget-other-categories'),
+     tilePadding:EdgeInsetsDirectional.symmetric(horizontal:PaydaySpace.sm),
+     title:LText('Other categories',style:TextStyle(fontWeight:FontWeight.w700,color:ink)),
+     children:[groupedRows([for(final c in otherCategories)categoryRow(c)])]),
+   ],
    listAction('Add category',Icons.add,()=>categoryForm()),
    Align(alignment:AlignmentDirectional.centerStart,child:TextButton.icon(onPressed:()=>copyBudgetForm(d),
     icon:PaydayAppIcon(Icons.copy_outlined,size:18),label:LText('Copy last month’s budget'))),
@@ -206,14 +220,17 @@ extension _RecordsBudgetsSavings on _FinanceState {
      onPressed:()=>transactionForm(null,initialType:'Savings in'),icon:PaydayAppIcon(Icons.repeat,size:20),label:LText('Take out'))),
    ]),
    SizedBox(height:12),
-   // Only goals with a due date have a monthly amount; it is already held back in Safe to spend.
-   summaryLine('Put aside this month',money(thisMonthShare),key:ValueKey('goals-summary'),
-    trailing:IconButton(key:ValueKey('reserves-help'),tooltip:tr(context,'How goals work'),onPressed:reservesHelp,
-     icon:PaydayAppIcon(Icons.info_outline,size:20,color:muted))),
    header('Goals',action:TextButton(key:ValueKey('goal-new'),onPressed:()=>reserveForm(null),child:LText('New goal',style:TextStyle(fontWeight:FontWeight.w700)))),
+   // The monthly contribution is useful once a goal exists; avoid a zero summary on an empty page.
+   if(reserves.isNotEmpty)...[
+    summaryLine('Put aside this month',money(thisMonthShare),key:ValueKey('goals-summary'),
+     trailing:IconButton(key:ValueKey('reserves-help'),tooltip:tr(context,'How goals work'),onPressed:reservesHelp,
+      icon:PaydayAppIcon(Icons.info_outline,size:20,color:muted))),
+    SizedBox(height:PaydaySpace.sm),
+   ],
    goalRows(d),
-   SizedBox(height:8),
-   SizedBox(height:10),FilledButton.tonalIcon(onPressed:(){setState(()=>selected=DateTime(now.year,now.month));openTool(4);},icon:PaydayAppIcon(Icons.fact_check_outlined),label:LText('Review ${monthLabel(now)}'))
+   SizedBox(height:PaydaySpace.md),
+   TextButton.icon(onPressed:(){setState(()=>selected=DateTime(now.year,now.month));openTool(4);},icon:PaydayAppIcon(Icons.fact_check_outlined),label:LText('Review ${monthLabel(now)}'))
   ]);
  }
 }

@@ -109,6 +109,8 @@ void main(){
   await tester.pumpWidget(MaterialApp(home:FinanceScreen(store:_BudgetStore(db))));
   await tester.pumpAndSettle();
   await navigateTo(tester, 2);await tester.pumpAndSettle();
+  final otherCategories=find.byKey(const ValueKey('budget-other-categories'));
+  await tester.ensureVisible(otherCategories);await tester.tap(otherCategories);await tester.pumpAndSettle();
   await tester.ensureVisible(find.text('Groceries'));await tester.pumpAndSettle();
   await tester.tap(find.text('Groceries'));await tester.pumpAndSettle();
   await tester.enterText(find.byType(TextField),'400');
